@@ -1,0 +1,69 @@
+# What matters for fishing the sea, and how the app uses it
+
+Researched in December 2026. **How sure** says how solid each point is. Most of it is experienced anglers agreeing with each other, not measurement. The numbers in the code are starting points to correct against what happens on the beach.
+
+## Is swell useful beyond the kayak launch?
+
+Yes, in four ways.
+
+1. **It feeds the fish.** Medium, broken "working" water stirs up food and gives cover. For kob and white steenbras a False Bay columnist suggests 1.2 to 1.8 m, with 2.5 m and more suiting galjoen and musselcracker instead ([District Mail](https://novanews.co.za/districtmailhelderberg/angling-column-kob-like-the-ginger-beer-water-20230628/)). Bronze bream feed hardest when the sea is up ([onWater](https://www.onwaterapp.com/za/species/bronze-bream-za)). Couta and yellowtail prefer it calm ([BaitLine](https://baitline.co.za/fishing-guide/king-mackerel/)).
+2. **It colours the water**, along with rain and onshore wind.
+3. **The change matters.** Around Gqeberha, anglers rate kob highly about three days after a heavy south-westerly gale, once the swell settles ([Sealine](https://sealine.co.za/threads/ideal-wind-directions-for-ec-area-edibles.23160/)).
+4. **It decides whether the rocks are safe.** Long lulls can hide much bigger sets ([Bureau of Meteorology](https://www.bom.gov.au/weather-and-climate/specialised-forecasts-and-observations/coasts-and-oceans/marine-weather-safety/rock-fishing-safety)).
+
+## The weather, factor by factor
+
+| Factor | Off the beach | On the kayak | How sure |
+|---|---|---|---|
+| Wind speed | Casting and holding bottom. Many anglers stop near 25 km/h ([Sealine](https://sealine.co.za/threads/ideal-wind-directions-for-ec-area-edibles.23160/)). | The main limit after surf. Beginners cope to about 10 knots (19 km/h), novices struggle at 11 to 16 knots ([American Canoe Association](https://americancanoe.org/wp-content/uploads/2025/06/Beaufort-Scale-for-Paddlers.pdf)). One kayak guide stays off the ocean over 13 knots (24 km/h) ([Bending Branches](https://bendingbranches.com/blogs/resources/kayak-fishing-safety-on-the-ocean-swell-and-wind)). | Good |
+| Wind direction | Offshore helps casting. What it does to the fish depends on the coast, see below. | An offshore wind can blow a kayak out to sea, so it gets a stricter limit. | Good for safety, fair for fish |
+| Swell height and period | As above. | Period counts as much as height. The app turns both into a breaking height using Komar and Gaughan's formula. | Good |
+| Tide | A pushing tide suits most species. | Avoid big spring highs on steep beaches, where the shorebreak is heavy ([Angler Publications](https://www.anglerpublications.co.za/?p=5667)). | Fair |
+| Light | Dawn and dusk for shad, garrick and gamefish, night for kob. | First light, and before the sea breeze. | Good |
+| Water temperature | Each fish has a comfortable range, and sharp drops put them off. | The same. Couta like it over about 22 to 23°C ([The Sardine](https://thesardine.co.za/big-couta-time-in-kzn-2026)). | Good |
+| Water colour | Kob like it dirty. In lab trials very young dusky kob spent about 70 to 80% of their time in the cloudy side ([Frontiers in Marine Science](https://www.frontiersin.org/articles/10.3389/fmars.2022.953607)). | Gamefish like clean water or the edge of it. | Fair |
+| Rain | Rivers push out coloured water, good for kob. Hard on garrick and grunter. | Poor visibility. | Fair |
+| Barometer | Popular belief says a falling glass is best. A long bass study found no direct link, and a fish changing depth by a foot or two feels as much pressure change as most weather brings ([In-Fisherman](https://www.in-fisherman.com/editorial/barometric-pressure-and-bass/153689)). | The same. | Weak, so it is 4% of the beach score |
+| Lightning | Leave. | Leave. | Certain |
+
+## The days before, by coast
+
+| Coast | What anglers report | Source |
+|---|---|---|
+| KZN | Two or three days of north-easter brings sharks and rays. Edible fish bite better after a south-wester. | [Zululand Observer](https://www.citizen.co.za/zululand-observer/sports-news/2026/01/06/the-answer-is-blowing-in-the-wind/) |
+| KZN gamefish | A strong north-easter pushed warm water down the coast and switched them on. | [IOL](https://iol.co.za/thepost/sport/2026-03-18-gamefish-heat-up-as-north-easterly-winds-flip-the-switch/) |
+| Eastern Cape | Elf and musselcracker two days after a moderate south-wester. Three or more days of south-easter cools the water 2 to 3°C and suits sharks. | [Sealine](https://sealine.co.za/threads/ideal-wind-directions-for-ec-area-edibles.23160/), [The Herald](https://www.pressreader.com/south-africa/the-herald-south-africa/20171208/282402694719702) |
+| False Bay | A south-easter colours the northern beaches (Strandfontein to Macassar) and cleans up Strand. A north-wester does the opposite. | [District Mail](https://novanews.co.za/districtmailhelderberg/angling-column-kob-like-the-ginger-beer-water-20230628/), [Cape Fishing Map](https://capefishingmap.co.za/guides/best-fishing-spots-cape-town/) |
+| Cape, galjoen | White, foamy water after a cold front. | [Cape Fishing Map](https://capefishingmap.co.za/fish/galjoen/) |
+
+**Where sources disagree.** The Zululand Observer says a north-easter cools KZN water and IOL says it brings warm water. Both can happen, so the app only gives gamefish the bonus when the forecast water temperature is holding up.
+
+## Seasons
+
+The month-by-month bars live in `js/species.js`. Main sources:
+
+- Species pages on [BaitLine](https://baitline.co.za/fishing-guide/), and the ORI [queen mackerel fact sheet](https://saambr.org.za/wp-content/uploads/2023/03/ORI-Fish-Fact-Queen-Mackerel-ZC-LB.pdf).
+- KZN: [ECR season guide](https://ecr.co.za/east-coast-breakfast/where-to-fish-kzn-season-guide), [ShowMe North Coast](https://showme.co.za/fishing-on-the-north-coast-kwazulu-natal/).
+- Eastern Cape and Wild Coast: [FishingHQ](https://fishinghq.app/regions/coast-eastern-cape-and-wild-coast), [Hole in the Wall](https://www.hole-in-the-wall.co.za/fishing).
+- Garden Route: [Stilbaai](https://gardenroutefishing.co.za/town/stilbaai), [Plettenberg Bay](https://gardenroutefishing.co.za/town/plettenberg-bay), [St Francis Bay](https://gardenroutefishing.co.za/town/st-francis-bay).
+- False Bay: [Angler Publications](https://www.anglerpublications.co.za/fishing/2022/02/where-to-fish-part-3/).
+
+**Judgement calls.** Sources give a few peak months and rarely all twelve, so the months in between are filled in by reasoning. The weakest are sharks and rays outside KZN, hottentot, white stumpnose, and most Wild Coast entries.
+
+## The kayak call
+
+| | Cautious: fine / no | Experienced: fine / no |
+|---|---|---|
+| Surf breaking on the beach | 1.0 m / 1.5 m | 1.5 m / 2.1 m |
+| Sea behind the backline | 1.5 m / 2.0 m | 2.0 m / 2.7 m |
+| Wind | 18 / 25 km/h | 24 / 33 km/h |
+| Gusts | 30 / 40 km/h | 37 / 48 km/h |
+| Offshore wind | 13 / 20 km/h | 18 / 26 km/h |
+
+Between the two numbers it says "Only with care". The wind and sea limits sit near the published advice above. **The surf limits are the app's own**, because no South African source gave a figure. For comparison, the Australian Bureau of Meteorology tells novice paddlers to stay under 0.5 m waves ([source](https://www.bom.gov.au/weather-and-climate/specialised-forecasts-and-observations/coasts-and-oceans/marine-weather-safety/water-sports-safety)).
+
+A launch window counts only if every hour of the trip passes and it is daylight throughout. If any reading is missing, or the forecast is over a day old, the app says "Can't say".
+
+## Rules
+
+Limits come from the [SAAMBR and ORI list](https://saambr.org.za/wp-content/uploads/2023/03/Linefishing-regs-for-the-smart-phone-interactive.pdf), whose footnote points to the 2017/18 brochure. No newer official list turned up, so **check with DFFE before keeping fish**. Kob uses the stricter shore limit even from a kayak. Emergency numbers were [published by EWN in September 2026](https://www.ewn.co.za/2026/09/22/nsri-urges-safety-prioritisation-after-uptick-in-coastline-rescue-incidents).
