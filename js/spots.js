@@ -3,6 +3,7 @@
    shelter  how much of the open-sea swell reaches the launch: 1 = open beach, 0.5 = tucked in.
    ground   what you are fishing over: sand, rock, river (a river mouth is close by).
    launch   true where a kayak launch through or around the surf is realistic.
+   target   optional: the fish this spot is mainly fished for (ids from species.js), always shown first.
    Positions, facings and shelter values are estimates to start from. Correct them with local knowledge. */
 (function (root) {
   const REGIONS = {
@@ -41,6 +42,7 @@
     S('umkomaas', 'Umkomaas', 'kznS', -30.205, 30.803, 128, 'sand river', 1, false, 'Kob, stumpnose and grunter at the river mouth.'),
     S('scottburgh', 'Scottburgh', 'kznS', -30.287, 30.758, 125, 'sand rock river', 0.85, false, 'Beach, rocks and a small river mouth.'),
     S('rockybay', 'Rocky Bay (Park Rynie)', 'kznS', -30.337, 30.737, 120, 'rock sand', 0.7, true, 'The point takes some of the southerly swell off the launch.'),
+    { ...S('bazley', 'Bazley Beach', 'kznS', -30.436, 30.666, 125, 'sand rock', 1, false, 'Sand between two rocky points, High Rocks and Ndesingane. Known for shad, kob and garrick in winter. Rock boots on the points, and not alone.'), target: ['shad'] },
     S('hibberdene', 'Hibberdene', 'kznS', -30.575, 30.577, 125, 'sand rock river', 0.95, false, 'River mouth and rocky ledges.'),
     S('mfazazana', 'Mfazazana', 'kznS', -30.533, 30.608, 125, 'rock sand', 0.95, false, 'Quiet rocky point between Pennington and Hibberdene.'),
     S('portshepstone', 'Port Shepstone', 'kznS', -30.740, 30.460, 125, 'rock river', 1, false, 'Umzimkulu River mouth. Known for big bronze bream.'),

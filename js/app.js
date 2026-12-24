@@ -52,6 +52,12 @@
   const shoreLine = s => s.unsafe ? s.unsafe : s.window ? `Best ${s.window.from} to ${s.window.to}` : s.status === 'over' ? 'Try tomorrow' : 'Part of the forecast is missing';
   const MARK = { go: '✓', best: '✓', care: '!', low: '–', no: '✕', unknown: '?', over: '–', none: '–' };
   const badge = (cls, text) => `<span class="badge ${cls}"><i aria-hidden="true">${MARK[cls] || '–'}</i>${esc(text)}</span>`;
+  /* The fish a spot is mainly fished for, shown whatever the chances, out of season included. */
+  const targets = v => (v.spot.target || []).map(id => v.fish.find(x => x.fish.id === id) || (f => ({
+    fish: f, score: 0, season: 0, time: null, hits: [], plus: [], minus: [], closed: E.inClosed(f, v.d) }))(SPECIES.find(f => f.id === id)));
+  const chance = x => x.closed ? { label: 'Closed season', cls: 'no' } : E.fishBand(x.score);
+  const short = f => f.name.replace(/ \(.*/, '');
+  const SEASON_WORDS = ['Not the season', 'Slow time of year', 'Fair time of year', 'Peak season'];
   const catchable = v => v.fish.filter(x => !x.closed && x.score >= 5.5 && (x.fish.from !== 'kayak' || ['go', 'care'].includes(v.kayak.status)));
 
   /* ------------------------------------------------------------------- pieces */
@@ -61,12 +67,13 @@
   }).join('')}</div>`;
 
   function card(v) {
-    const fish = catchable(v).slice(0, 3).map(x => x.fish.name.replace(/ \(.*/, ''));
+    const mine = targets(v), fish = catchable(v).filter(x => !mine.some(m => m.fish === x.fish)).slice(0, 3).map(x => short(x.fish));
     return `<a class="card" href="#/spot/${v.spot.id}">
       <h3>${esc(v.spot.name)}</h3>
       <div class="line"><span class="who">Beach</span>${badge(v.shore.status, v.shore.title)}<span class="say">${esc(shoreLine(v.shore))}</span></div>
       ${v.spot.launch ? `<div class="line"><span class="who">Kayak</span>${badge(v.kayak.status, v.kayak.title)}<span class="say">${esc(kayakLine(v.kayak))}</span></div>` : ''}
-      <p class="try">${fish.length ? `Try for ${esc(fish.join(', '))}` : 'Nothing stands out for the fish'}</p>
+      ${mine.map(x => `<div class="line"><span class="who">${esc(short(x.fish))}</span>${badge(chance(x).cls, chance(x).label)}<span class="say">${x.closed ? 'Any you hook must go back' : `${SEASON_WORDS[x.season]}${x.time ? `, best about ${x.time}` : ''}`}</span></div>`).join('')}
+      <p class="try">${fish.length ? `${mine.length ? 'Also try for' : 'Try for'} ${esc(fish.join(', '))}` : mine.length ? 'Nothing else stands out' : 'Nothing stands out for the fish'}</p>
     </a>`;
   }
 
@@ -127,14 +134,14 @@
   }
 
   function fishRow(x, v) {
-    const f = x.fish, b = x.closed ? { label: 'Closed season', cls: 'no' } : E.fishBand(x.score);
+    const f = x.fish, b = chance(x);
     const good = [...x.hits.filter(h => h.add > 0).map(h => h.why)], bad = x.hits.filter(h => h.add < 0).map(h => h.why);
     const mix = cap([...x.plus].join(' and ')), but = x.minus[0];
     const text = [...good, ...bad, mix ? `${mix}${but ? `, but ${but}` : ''}.` : but ? `${cap(but)}.` : ''].filter(Boolean);
     const from = f.from === 'kayak' ? 'From the kayak' : f.from === 'both' && v.spot.launch ? 'Beach or kayak' : 'From the beach';
     const noGo = f.from === 'kayak' && !['go', 'care'].includes(v.kayak.status);
     return `<details class="fish"><summary><span class="fname">${esc(f.name)}</span>${badge(b.cls, b.label)}
-        <span class="fsub">${x.closed ? 'Any you hook must go back' : `${from}, best about ${x.time}`}${noGo && !x.closed ? '. No launch this day' : ''}</span></summary>
+        <span class="fsub">${x.closed ? 'Any you hook must go back' : `${from}${x.time ? `, best about ${x.time}` : ''}`}${noGo && !x.closed ? '. No launch this day' : ''}</span></summary>
       <div class="more">${text.map(t => `<p>${esc(t)}</p>`).join('')}
         ${season(f, v.spot.region, +v.d.slice(5, 7))}
         <p><b>Bait:</b> ${esc(f.bait)}. ${esc(f.tip)}</p><p><b>Rules:</b> ${esc(rules(f, v.spot))}.</p></div></details>`;
@@ -183,8 +190,8 @@
       ${s.stormy && !s.unsafe ? '<p><b>Thunderstorms possible.</b> Put the rod down and leave if you hear thunder.</p>' : ''}
       ${s.hours.length ? strip(s.hours.map(x => { const b = E.shoreBand(x.score); return [x.h.time, x.unsafe ? 'no' : b.cls, x.unsafe || b.label]; }), '✓ good, ! fair, – slow, ✕ poor or unsafe.') : ''}</section>`;
 
-    const open = v.fish.filter(x => !x.closed), shut = v.fish.filter(x => x.closed);
-    const fishBox = `<section><h3>What may bite</h3>${open.length ? open.slice(0, 6).map(x => fishRow(x, v)).join('') : '<p class="muted">Nothing to go on for this day.</p>'}
+    const mine = targets(v), rest = v.fish.filter(x => !mine.some(m => m.fish === x.fish)), open = rest.filter(x => !x.closed), shut = rest.filter(x => x.closed);
+    const fishBox = `${mine.map(x => `<section class="panel"><h3>${esc(short(x.fish))} here</h3><p>${SEASON_WORDS[x.season]}. The bars show the good months.</p>${fishRow(x, v).replace('<details', '<details open')}</section>`).join('')}<section><h3>${mine.length ? 'What else may bite' : 'What may bite'}</h3>${open.length ? open.slice(0, 6).map(x => fishRow(x, v)).join('') : '<p class="muted">Nothing to go on for this day.</p>'}
       ${shut.map(x => fishRow(x, v)).join('')}</section>`;
 
     let before = '';

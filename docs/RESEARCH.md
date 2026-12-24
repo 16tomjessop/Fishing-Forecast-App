@@ -50,6 +50,10 @@ The month-by-month bars live in `js/species.js`. Main sources:
 
 **Judgement calls.** Sources give a few peak months and rarely all twelve, so the months in between are filled in by reasoning. The weakest are sharks and rays outside KZN, hottentot, white stumpnose, and most Wild Coast entries.
 
+## Bazley Beach
+
+Set up for shad off the beach, so shad always shows first there. Local guides list shad, kob and garrick as its winter fish, with stumpnose and flatfish in summer ([ShowMe](https://showme.co.za/tourism/fishing-at-bazley-and-ifafa-beach/)), and shad off Ndesingane, the point to the north ([KZN fishing hotspots](https://kznnorthhappenings.co.za/fishinghotspots.htm)). None of them gives wind, swell or tide, so the app uses its general shad settings: first and last light, a light wind and 0.8 to 2 m of working water. The position comes from [WikiFish](https://www.wikifish.co.za/destinations/bazely-high-rock-south-coast).
+
 ## The kayak call
 
 | | Cautious: fine / no | Experienced: fine / no |

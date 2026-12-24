@@ -93,6 +93,10 @@ test('fish: closed seasons', () => {
   for (const [f, d, want] of [[shad, '2026-09-30', false], [shad, '2026-10-01', true], [shad, '2026-11-30', true], [shad, '2026-12-01', false], [gal, '2026-10-14', false], [gal, '2026-10-15', true], [gal, '2026-12-31', true], [gal, '2027-01-01', true], [gal, '2028-02-29', true], [gal, '2027-03-01', false]]) assert.equal(E.inClosed(f, d), want, `${f.id} ${d}`);
 });
 test('fish: kayak fish are never listed where you cannot launch', () => { for (const s of SPOTS.filter(s => !s.launch)) for (const f of SPECIES) if (f.from === 'kayak') assert.equal(E.fishHere(f, s), false); });
+test('spots: every target fish exists and can be caught there', () => {
+  for (const s of SPOTS) for (const id of s.target || []) { const f = SPECIES.find(x => x.id === id); assert.ok(f && E.fishHere(f, s), `${s.id} ${id}`); }
+  assert.deepEqual(spot('bazley').target, ['shad']);
+});
 test('guide: every entry is complete', () => {
   for (const f of SPECIES) { for (const r in REGIONS) assert.match(f.season[r], /^[0-3]{12}$/, f.id + r); assert.equal(f.likes.temp.length, 4); for (const k in f.weigh) assert.ok(f.likes[k] !== undefined, `${f.id} ${k}`); }
   assert.equal(new Set(SPOTS.map(s => s.id)).size, SPOTS.length);
