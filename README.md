@@ -30,7 +30,7 @@ The reasoning and sources are in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 | To change | Edit |
 |---|---|
-| Spots: position, which way they face, shelter | `js/spots.js` |
+| Spots: position, which way they face, shelter, and the fish a spot is mainly for | `js/spots.js` |
 | Fish: seasons, what they like, bait, limits | `js/species.js` |
 | Kayak limits and scoring | `js/engine.js` |
 
