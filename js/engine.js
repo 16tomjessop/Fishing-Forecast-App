@@ -37,34 +37,32 @@
 
   /* ------------------------------------------------------------ kayak launch */
 
-  const LIMITS = {
-    cautious:    { label: 'Cautious',    surf: [1.0, 1.5], sea: [1.5, 2.0], wind: [18, 25], gust: [30, 40], off: [13, 20] },
-    experienced: { label: 'Experienced', surf: [1.5, 2.1], sea: [2.0, 2.7], wind: [24, 33], gust: [37, 48], off: [18, 26] },
-  };
+  /* Cautious on purpose. Each pair is [take care above this, a no above this]. */
+  const LIMITS = { surf: [1.0, 1.5], sea: [1.5, 2.0], wind: [18, 25], gust: [30, 40], off: [13, 20] };
+  const TRIP = 3;   // hours on the water, coming back in included
   const thunder = code => ok(code) && code >= 95;
 
   /* One hour on the kayak: level 0 go, 1 take care, 2 no, null when the data has a gap. */
-  function kayakHour(spot, h, level = 'cautious') {
-    const L = LIMITS[level] || LIMITS.cautious;
+  function kayakHour(spot, h) {
     const surf = breaker(spot, h);
     if (surf == null || !ok(h.windSpd) || !ok(h.windDir) || !ok(h.gust)) return { level: null, surf, reasons: [] };
     const reasons = [];
     const test = (key, v, [care, no], text) => { if (v > care) reasons.push({ key, level: v > no ? 2 : 1, text, v }); };
 
-    test('surf', surf, L.surf, `surf breaking at about ${m1(surf)}`);
-    test('sea', h.waveH * Math.max(spot.shelter, 0.6), L.sea, `${m1(h.waveH)} of sea behind the backline`);
-    test('wind', h.windSpd, L.wind, `${kmh(h.windSpd)} of ${compass(h.windDir)} wind`);
-    test('gust', h.gust, L.gust, `gusts of ${kmh(h.gust)}`);
+    test('surf', surf, LIMITS.surf, `surf breaking at about ${m1(surf)}`);
+    test('sea', h.waveH * Math.max(spot.shelter, 0.6), LIMITS.sea, `${m1(h.waveH)} of sea behind the backline`);
+    test('wind', h.windSpd, LIMITS.wind, `${kmh(h.windSpd)} of ${compass(h.windDir)} wind`);
+    test('gust', h.gust, LIMITS.gust, `gusts of ${kmh(h.gust)}`);
     if (angleDiff(h.windDir, (spot.facing + 180) % 360) <= 60)
-      test('off', h.windSpd, L.off, `an offshore wind of ${kmh(h.windSpd)} that would blow you out to sea`);
-    if (h.swellPer < 6 && surf > L.surf[0] * 0.7) reasons.push({ key: 'period', level: 1, text: 'waves close together, with little gap to paddle out in' });
-    if (h.swellPer >= 11 && surf > L.surf[0] * 0.7) reasons.push({ key: 'period', level: 1, text: 'long lulls that hide much bigger sets' });
-    if (h.springHigh && surf > L.surf[0] * 0.7) reasons.push({ key: 'tide', level: 1, text: 'a heavy shorebreak near a big high tide' });
+      test('off', h.windSpd, LIMITS.off, `an offshore wind of ${kmh(h.windSpd)} that would blow you out to sea`);
+    if (h.swellPer < 6 && surf > LIMITS.surf[0] * 0.7) reasons.push({ key: 'period', level: 1, text: 'waves close together, with little gap to paddle out in' });
+    if (h.swellPer >= 11 && surf > LIMITS.surf[0] * 0.7) reasons.push({ key: 'period', level: 1, text: 'long lulls that hide much bigger sets' });
+    if (h.springHigh && surf > LIMITS.surf[0] * 0.7) reasons.push({ key: 'tide', level: 1, text: 'a heavy shorebreak near a big high tide' });
     if (thunder(h.code)) reasons.push({ key: 'storm', level: 2, text: 'thunderstorms' });
     else if (h.code === 45 || h.code === 48) reasons.push({ key: 'fog', level: 1, text: 'fog' });
     if (ok(h.rain) && h.rain >= 4) reasons.push({ key: 'rain', level: 1, text: 'heavy rain and poor visibility' });
     // the wave models disagree: judge by the highest one, and stop short of a plain "go"
-    if (ok(h.swellHMax) && h.swellHMax > h.swellH * 1.25 && breaker(spot, h, h.swellHMax) > L.surf[0] && surf <= L.surf[0])
+    if (ok(h.swellHMax) && h.swellHMax > h.swellH * 1.25 && breaker(spot, h, h.swellHMax) > LIMITS.surf[0] && surf <= LIMITS.surf[0])
       reasons.push({ key: 'models', level: 1, text: 'forecasts that disagree about the swell' });
 
     reasons.sort((a, b) => b.level - a.level);
@@ -73,12 +71,12 @@
 
   /* The day on the kayak. The way back in matters as much as the launch, so a window only
      counts if every hour of the trip is fine and it is daylight throughout. */
-  function kayakDay(spot, hours, { level = 'cautious', trip = 4 } = {}) {
+  function kayakDay(spot, hours) {
     if (!spot.launch) return { status: 'none', title: 'Not a kayak launch', reasons: [], hours: [] };
-    const each = hours.map(h => ({ h, ...kayakHour(spot, h, level) }));
+    const each = hours.map(h => ({ h, ...kayakHour(spot, h) }));
     const runs = max => {
       const out = []; let run = [];
-      const close = () => { if (run.length > trip) out.push(run); run = []; };
+      const close = () => { if (run.length > TRIP) out.push(run); run = []; };
       each.forEach(x => {
         const joined = !run.length || mins(x.h.time) - mins(run[run.length - 1].h.time) === 60;
         if (x.level == null || x.level > max) close(); else { if (!joined) close(); run.push(x); }
@@ -97,14 +95,14 @@
       return Object.values(by).sort((a, b) => b.level - a.level || b.n - a.n);
     };
     if (!each.length) return { status: 'over', title: 'No time left today', reasons: [], hours: each };
-    if (known.length < Math.min(each.length, trip + 1) || !known.length)
+    if (known.length < Math.min(each.length, TRIP + 1) || !known.length)
       return { status: 'unknown', title: "Can't say", reasons: [], hours: each };
     const go = runs(0);
     if (go) return { status: 'go', title: 'You can launch', window: span(go), reasons: [], hours: each, surf: Math.max(...go.map(x => x.surf)) };
     const care = runs(1);
     if (care) return { status: 'care', title: 'Only with care', window: span(care), reasons: common(care), hours: each, surf: Math.max(...care.map(x => x.surf)) };
     const reasons = common(known);
-    if (!reasons.some(r => r.level === 2)) return { status: 'over', title: `Less than ${trip} hours left`, reasons, hours: each };
+    if (!reasons.some(r => r.level === 2)) return { status: 'over', title: `Less than ${TRIP} hours left`, reasons, hours: each };
     return { status: 'no', title: "Don't launch", reasons: reasons.filter(r => r.level === 2), hours: each, surf: Math.max(...known.map(x => x.surf)) };
   }
 
@@ -336,7 +334,7 @@
     return { age, name: names[Math.round(age / 29.530588 * 8) % 8], spring: Math.min(age, Math.abs(age - 14.77), 29.53 - age) <= 2.5 };
   }
 
-  const api = { Engine: { clamp, ok, mean, angleDiff, compass, plateau, beachWave, breaker, LIMITS, kayakHour, kayakDay, leadUp, COLOURS, WIND_NAMES,
+  const api = { Engine: { clamp, ok, mean, angleDiff, compass, plateau, beachWave, breaker, LIMITS, TRIP, kayakHour, kayakDay, leadUp, COLOURS, WIND_NAMES,
     shoreHour, shoreDay, shoreBand, fishHour, fishDay, fishHere, fishBand, inClosed, tideTurns, tagTides, moon, mins, hourOf } };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

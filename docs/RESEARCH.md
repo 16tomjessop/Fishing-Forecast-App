@@ -56,17 +56,17 @@ Set up for shad off the beach, so shad always shows first there. Local guides li
 
 ## The kayak call
 
-| | Cautious: fine / no | Experienced: fine / no |
-|---|---|---|
-| Surf breaking on the beach | 1.0 m / 1.5 m | 1.5 m / 2.1 m |
-| Sea behind the backline | 1.5 m / 2.0 m | 2.0 m / 2.7 m |
-| Wind | 18 / 25 km/h | 24 / 33 km/h |
-| Gusts | 30 / 40 km/h | 37 / 48 km/h |
-| Offshore wind | 13 / 20 km/h | 18 / 26 km/h |
+| | Fine up to / no above |
+|---|---|
+| Surf breaking on the beach | 1.0 m / 1.5 m |
+| Sea behind the backline | 1.5 m / 2.0 m |
+| Wind | 18 / 25 km/h |
+| Gusts | 30 / 40 km/h |
+| Offshore wind | 13 / 20 km/h |
 
 Between the two numbers it says "Only with care". The wind and sea limits sit near the published advice above. **The surf limits are the app's own**, because no South African source gave a figure. For comparison, the Australian Bureau of Meteorology tells novice paddlers to stay under 0.5 m waves ([source](https://www.bom.gov.au/weather-and-climate/specialised-forecasts-and-observations/coasts-and-oceans/marine-weather-safety/water-sports-safety)).
 
-A launch window counts only if every hour of the trip passes and it is daylight throughout. If any reading is missing, or the forecast is over a day old, the app says "Can't say".
+A launch window counts only if every hour of a three hour trip passes and it is daylight throughout. If any reading is missing, or the forecast is over a day old, the app says "Can't say".
 
 ## How the ratings are pitched
 

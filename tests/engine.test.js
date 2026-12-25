@@ -16,7 +16,7 @@ const SUN = d => ({ rise: `${d}T05:00`, set: `${d}T19:00` });
 const light = (hs, d) => hs.filter(h => h.time >= `${d}T05` && h.time <= `${d}T19:00`);
 const day = (hs, d) => hs.filter(h => h.time >= `${d}T04` && h.time <= `${d}T21:00`);
 const D = '2026-03-10', START = '2026-03-05', open = spot('winkelspruit');
-const kayak = (base, change, opts, s = open) => E.kayakDay(s, light(run(START, 7, base, change), D), opts);
+const kayak = (base, change, s = open) => E.kayakDay(s, light(run(START, 7, base, change), D));
 
 test('kayak: a small clean day is a go, all day', () => {
   const k = kayak({ swellH: 0.4, waveH: 0.45, swellHMax: 0.42 });
@@ -29,7 +29,7 @@ test('kayak: normal open-beach swell is a no, and says why', () => {
 test('kayak: longer period stands the same swell up taller', () => assert.ok(E.breaker(open, { ...calm, swellPer: 14 }) > E.breaker(open, { ...calm, swellPer: 7 })));
 test('kayak: a sheltered launch can go when the open beach cannot', () => {
   const b = { swellH: 1.1, waveH: 1.15, swellHMax: 1.15 };
-  assert.notEqual(kayak(b).status, 'go'); assert.equal(kayak(b, undefined, {}, spot('vetchs')).status, 'go');
+  assert.notEqual(kayak(b).status, 'go'); assert.equal(kayak(b, undefined, spot('vetchs')).status, 'go');
 });
 test('kayak: a missing reading is never treated as a flat sea', () => {
   for (const key of ['swellH', 'waveH', 'swellPer', 'swellDir', 'windSpd', 'windDir', 'gust']) {
@@ -42,9 +42,9 @@ test('kayak: a gap splits the window instead of being skipped over', () => {
   assert.deepEqual(k.window, { from: '10:00', to: '19:00' });
 });
 test('kayak: wind arriving mid-trip rules out the launch before it', () => {
-  const flat = { swellH: 0.4, waveH: 0.45, swellHMax: 0.42 }, wind = i => i % 24 >= 8 ? { windSpd: 40, gust: 60 } : {};
-  assert.equal(kayak(flat, wind, { trip: 4 }).status, 'no');
-  assert.deepEqual(kayak(flat, wind, { trip: 2 }).window, { from: '05:00', to: '07:00' });
+  const flat = { swellH: 0.4, waveH: 0.45, swellHMax: 0.42 }, windFrom = n => i => i % 24 >= n ? { windSpd: 40, gust: 60 } : {};
+  assert.equal(kayak(flat, windFrom(8)).status, 'no');
+  assert.deepEqual(kayak(flat, windFrom(9)).window, { from: '05:00', to: '08:00' });
 });
 test('kayak: offshore wind is judged harder than the same wind along the beach', () => {
   const flat = { ...calm, swellH: 0.4, waveH: 0.45, swellHMax: 0.42, windSpd: 17 };
@@ -54,12 +54,12 @@ test('kayak: thunder is a no, and disagreeing models stop a plain go', () => {
   assert.equal(E.kayakHour(open, { ...calm, code: 95 }).level, 2);
   assert.equal(E.kayakHour(open, { ...calm, swellH: 0.45, waveH: 0.5, swellHMax: 1.4 }).level, 1);
 });
-test('kayak: experienced limits are never stricter than cautious ones', () => {
-  for (const k of ['surf', 'sea', 'wind', 'gust', 'off']) for (const n of [0, 1]) assert.ok(E.LIMITS.experienced[k][n] > E.LIMITS.cautious[k][n]);
+test('kayak: held to the cautious limits and a three hour trip', () => {
+  assert.equal(E.TRIP, 3); assert.deepEqual(E.LIMITS, { surf: [1.0, 1.5], sea: [1.5, 2.0], wind: [18, 25], gust: [30, 40], off: [13, 20] });
 });
 test('kayak: an evening with too little light left is not blamed on the sea', () => {
   const hs = light(run(START, 7, { swellH: 0.4, waveH: 0.45 }), D).slice(-3);
-  assert.equal(E.kayakDay(open, hs, { trip: 4 }).status, 'over');
+  assert.equal(E.kayakDay(open, hs).status, 'over');
 });
 
 test('beach: working water beats a flat sea and a huge one', () => {
