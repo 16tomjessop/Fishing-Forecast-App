@@ -58,7 +58,7 @@
   const chance = x => x.closed ? { label: 'Closed season', cls: 'no' } : E.fishBand(x.score);
   const short = f => f.name.replace(/ \(.*/, '');
   const SEASON_WORDS = ['Not the season', 'Slow time of year', 'Fair time of year', 'Peak season'];
-  const catchable = v => v.fish.filter(x => !x.closed && x.score >= 5.5 && (x.fish.from !== 'kayak' || ['go', 'care'].includes(v.kayak.status)));
+  const catchable = v => v.fish.filter(x => !x.closed && x.score >= 6.3 && (x.fish.from !== 'kayak' || ['go', 'care'].includes(v.kayak.status)));
 
   /* ------------------------------------------------------------------- pieces */
   const dayTabs = () => `<div class="days" role="group" aria-label="Day">${Array.from({ length: DAYS_SHOWN }, (_, i) => {
@@ -157,9 +157,9 @@
     const boat = views.filter(v => v.kayak.status === 'go').sort((a, b) => b.kayak.hours.length - a.kayak.hours.length)[0];
     const sand = views.filter(v => v.shore.score != null && !v.shore.unsafe).sort((a, b) => b.shore.score - a.shore.score)[0];
     const lead = boat ? `You can launch at ${boat.spot.name}, ${boat.kayak.window.from} to ${boat.kayak.window.to}.`
-      : sand && sand.shore.score >= 5 ? `${sand.spot.name} looks best, from the beach.` : 'Not much of a fishing day.';
-    const second = boat && sand && sand.shore.score >= 5 ? `From the beach, ${sand.spot.name} looks best at ${sand.shore.window.from} to ${sand.shore.window.to}.`
-      : !boat && sand && sand.shore.score >= 5 ? `Go for ${sand.shore.window.from} to ${sand.shore.window.to}.` : '';
+      : sand && sand.shore.score >= 5.5 ? `${sand.spot.name} looks best, from the beach.` : 'Not much of a fishing day.';
+    const second = boat && sand && sand.shore.score >= 5.5 ? `From the beach, ${sand.spot.name} looks best at ${sand.shore.window.from} to ${sand.shore.window.to}.`
+      : !boat && sand && sand.shore.score >= 5.5 ? `Go for ${sand.shore.window.from} to ${sand.shore.window.to}.` : '';
     return `${dayTabs()}<section class="lead"><h2>${esc(lead)}</h2>${second ? `<p>${esc(second)}</p>` : ''}${day >= 4 ? '<p class="muted">This far ahead is an early guess. Look again the day before.</p>' : ''}</section>
       <div class="cards">${views.map(card).join('')}</div>`;
   }

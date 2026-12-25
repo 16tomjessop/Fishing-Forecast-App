@@ -177,8 +177,8 @@
     const offshore = angleDiff(h.windDir, (spot.facing + 180) % 360) <= 60;
     const rocks = spot.ground[0] === 'rock';
 
-    const wind = clamp(plateau(h.windSpd, -1, 0, onshore ? 13 : 18, onshore ? 38 : 45) + (offshore ? 0.5 : 0), 0, 10);
-    const sea = plateau(wave, 0, 0.8, 1.9, 3.4);
+    const wind = clamp(plateau(h.windSpd, -1, 0, onshore ? 8 : 12, onshore ? 34 : 40) + (offshore ? 0.5 : 0), 0, 10);
+    const sea = plateau(wave, 0.2, 1.0, 1.7, 3.0);
     const rain = !ok(h.rain) ? 7 : h.rain < 0.3 ? 10 : h.rain < 1.5 ? 6.5 : 2;
     const press = lead?.press3 == null ? 5 : lead.press3 < -0.4 ? 7.5 : lead.press3 > 1 ? 4 : 5.5;
     const parts = { wind, sea, tide: tideScore(h), light: lightScore(h, sun, 'low'), rain, press };
@@ -186,6 +186,9 @@
     let score = Object.keys(W).reduce((s, k) => s + parts[k] * W[k], 0);
     // one bad thing spoils it, however good the rest is
     score = Math.min(score, 3 + wind * 0.75, 3 + sea * 0.75);
+    /* Every day has a dawn and a pushing tide, so they pick the hour but say nothing about whether
+       today is better than tomorrow. `day` leaves them out, and sets the verdict for the day. */
+    const day = Math.min(wind * 0.45 + sea * 0.38 + rain * 0.09 + press * 0.08, 2 + wind * 0.8, 2 + sea * 0.8);
 
     let unsafe = null;
     if (thunder(h.code)) unsafe = 'Thunderstorms about. A carbon rod is a lightning rod.';
@@ -193,11 +196,11 @@
     else if (h.gust > 65) unsafe = `Gusts of ${kmh(h.gust)}.`;
     if (unsafe) score = Math.min(score, 1.5);
     const sets = !unsafe && ((h.swellPer >= 11 && surf > 1.8) || (rocks && surf > 2.3));
-    return { score: clamp(score, 0, 10), parts, unsafe, sets, surf, wave, onshore, offshore };
+    return { score: clamp(score, 0, 10), day: unsafe ? Math.min(day, 1.5) : clamp(day, 0, 10), parts, unsafe, sets, surf, wave, onshore, offshore };
   }
 
-  const shoreBand = s => s == null ? { label: "Can't say", cls: 'unknown' } : s < 3.2 ? { label: 'Poor', cls: 'no' } : s < 5 ? { label: 'Slow', cls: 'low' }
-    : s < 6.8 ? { label: 'Fair', cls: 'care' } : s < 8.5 ? { label: 'Good', cls: 'go' } : { label: 'Very good', cls: 'best' };
+  const shoreBand = s => s == null ? { label: "Can't say", cls: 'unknown' } : s < 3.5 ? { label: 'Poor', cls: 'no' } : s < 5.5 ? { label: 'Slow', cls: 'low' }
+    : s < 7.5 ? { label: 'Fair', cls: 'care' } : s < 9 ? { label: 'Good', cls: 'go' } : { label: 'Very good', cls: 'best' };
 
   /* ---------------------------------------------------------------- the fish */
 
@@ -221,17 +224,18 @@
     if (ok(h.sst)) p.temp = plateau(h.sst, ...k.temp);
     p.sea = plateau(wave, k.sea[0] - 0.9, k.sea[0], k.sea[1], k.sea[1] + 1.2);
     p.colour = 10 - Math.abs(lead.colour - k.colour) * 3.5;
-    p.wind = plateau(h.windSpd, -1, 0, k.wind, k.wind * 1.9);
+    p.wind = plateau(h.windSpd, -1, 0, k.wind * 0.5, k.wind * 1.6);
     if (k.press && lead.press3 != null) p.press = k.press === 'falling' ? clamp(6 - lead.press3 * 2, 2, 10) : 10 - clamp(Math.abs(lead.press3) * 3, 0, 8);
     if (k.light) p.light = lightScore(h, sun, k.light);
     if (k.tide) p.tide = tideScore(h);
     if (k.rain) p.rain = k.rain === 'after' ? clamp(4 + lead.rain72 / 5, 4, 10) : !ok(h.rain) ? 7 : h.rain < 0.3 ? 10 : 4;
     const keys = Object.keys(p).filter(x => w[x]);
-    const fit = keys.reduce((s, x) => s + p[x] * w[x], 0) / keys.reduce((s, x) => s + w[x], 0);
+    const over = ks => ks.reduce((s, x) => s + p[x] * w[x], 0) / ks.reduce((s, x) => s + w[x], 0);
+    const fit = over(keys), dayFit = over(keys.filter(x => x !== 'light' && x !== 'tide'));   // as in shoreHour, light and tide only pick the hour
     const hits = lead.known ? f.lead.filter(r => (!r.regions || r.regions.includes(spot.region)) && r.when(lead, spot, month)) : [];
-    const extra = clamp(hits.reduce((s, r) => s + r.add, 0), -2.5, 2.5);
-    const score = clamp([0, 3, 6, 8.5][season] * 0.45 + fit * 0.55 + extra, 0, 10);
-    return { score, season, parts: p, hits };
+    const extra = clamp(hits.reduce((s, r) => s + r.add, 0), -2.5, 2) * 0.6;
+    const score = clamp([0, 1.5, 4.5, 7.5][season] * 0.45 + dayFit * 0.55 + extra, 0, 10);
+    return { score, pick: fit, season, parts: p, hits };
   }
 
   const FIT_WORDS = {
@@ -250,14 +254,14 @@
     return SPECIES.map(f => {
       const scored = hours.map(h => ({ h, r: fishHour(f, spot, h, sun, leads.get(h.time)) })).filter(x => x.r);
       if (!scored.length) return null;
-      const best = scored.reduce((a, b) => b.r.score > a.r.score ? b : a), lead = leads.get(best.h.time), wv = beachWave(spot, best.h);
+      const best = scored.reduce((a, b) => b.r.pick + b.r.score > a.r.pick + a.r.score ? b : a), lead = leads.get(best.h.time), wv = beachWave(spot, best.h);
       const rank = Object.keys(FIT_WORDS).filter(k => ok(best.r.parts[k])).map(k => ({ k, v: best.r.parts[k], w: f.weigh[k] || 1 }));
       const plus = rank.filter(x => x.v >= 8.5 && x.w >= 2).sort((a, b) => b.w - a.w).slice(0, 2).map(x => FIT_WORDS[x.k][0](best.h, f, wv, lead));
       const minus = rank.filter(x => x.v <= 4 && x.w >= 2).sort((a, b) => a.v - b.v).slice(0, 1).map(x => FIT_WORDS[x.k][1](best.h, f, wv, lead));
       return { fish: f, score: best.r.score, season: best.r.season, time: best.h.time.slice(11, 16), hits: best.r.hits, plus, minus, closed: inClosed(f, date) };
     }).filter(Boolean).sort((a, b) => b.score - a.score);
   }
-  const fishBand = s => s < 4 ? { label: 'Unlikely', cls: 'no' } : s < 5.5 ? { label: 'Outside chance', cls: 'low' } : s < 7 ? { label: 'Fair chance', cls: 'care' } : s < 8.3 ? { label: 'Good chance', cls: 'go' } : { label: 'Very good chance', cls: 'best' };
+  const fishBand = s => s < 5 ? { label: 'Unlikely', cls: 'no' } : s < 6.3 ? { label: 'Outside chance', cls: 'low' } : s < 7.6 ? { label: 'Fair chance', cls: 'care' } : s < 9 ? { label: 'Good chance', cls: 'go' } : { label: 'Very good chance', cls: 'best' };
 
   /* The best two to four hours on the beach, and what drives the verdict. */
   function shoreDay(spot, hours, all, sun) {
@@ -275,7 +279,8 @@
         if (!best || s > best.s + (n === 4 ? -0.15 : 0.001)) best = { s, w };
       }
     }
-    const score = mean(best.w.map(x => x.score)), b = shoreBand(score), mid = best.w[Math.floor(best.w.length / 2)];
+    // a day that is fishable for hours beats one that only offers a gap
+    const score = 0.75 * mean(best.w.map(x => x.day)) + 0.25 * mean(known.map(x => x.day)), b = shoreBand(score), mid = best.w[Math.floor(best.w.length / 2)];
     const end = `${String((hourOf(best.w[best.w.length - 1].h.time) + 1) % 24).padStart(2, '0')}:00`;
     const unsafe = known.every(x => x.unsafe) ? known[0].unsafe : null;
     const P = { wind: mean(best.w.map(x => x.parts.wind)), sea: mean(best.w.map(x => x.parts.sea)) };

@@ -70,6 +70,10 @@ test('beach: lightning and huge surf are flagged as unsafe', () => {
   const at = o => E.shoreHour(spot('portedward'), { ...calm, time: `${D}T17:00`, ...o }, SUN(D), null);
   assert.match(at({ code: 95 }).unsafe, /Thunder/); assert.match(at({ swellH: 3.5, waveH: 3.7, swellPer: 14 }).unsafe, /Surf/); assert.equal(at({}).unsafe, null);
 });
+test('beach: the day is rated on the weather, not on having a dawn', () => {
+  const rate = o => { const hs = run(START, 7, { swellH: 1.2, waveH: 1.3, ...o }); return E.shoreDay(open, day(hs, D), hs, SUN(D)).score; };
+  assert.ok(rate({}) > 8.5); assert.ok(rate({ windSpd: 30, windDir: 125 }) < 5.5); assert.ok(rate({ swellH: 0.3, waveH: 0.35 }) < 5.5);
+});
 test('beach: no data gives no score', () => assert.equal(E.shoreDay(open, day(run(START, 7, { waveH: null }), D), run(START, 7, { waveH: null }), SUN(D)).status, 'unknown'));
 
 const fish = (id, base, change, d = D, start = START) => { const hs = run(start, 7, base, change); return E.fishDay(spot(id), day(hs, d), hs, SUN(d), SPECIES); };
