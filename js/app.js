@@ -21,7 +21,7 @@
   const weekday = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-ZA', { weekday: 'short', timeZone: 'UTC' });
   const nice = d => `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]}`;
   const dayName = d => d === nowSA().slice(0, 10) ? 'Today' : d === addDays(nowSA().slice(0, 10), 1) ? 'Tomorrow' : weekday(d);
-  let day = 0;
+  let day = 0, search = '', reorder = false;
   const opened = new Map();   // which fold-outs are open, so a redraw leaves them alone
   const date = () => addDays(nowSA().slice(0, 10), day);
 
@@ -40,8 +40,8 @@
     let kayak = E.kayakDay(spot, light);
     // an old forecast is fine for planning a beach session, but not for going out through the surf
     if (Date.now() - f.at > STALE_MS && spot.launch) kayak = { status: 'unknown', title: "Can't say", old: true, reasons: [], hours: [] };
-    const fish = E.fishDay(spot, shoreHours, f.hours, sun, SPECIES);
-    return { spot, f, d, sun, all, shore, kayak, fish, turns: f.turns.filter(t => t.time.startsWith(d)) };
+    let fish;   // slow to work out, and the All Spots list never asks for it
+    return { spot, f, d, sun, all, shore, kayak, get fish() { return fish ||= bites(spot, d, E.fishDay(spot, shoreHours, f.hours, sun, SPECIES), kayak); }, turns: f.turns.filter(t => t.time.startsWith(d)) };
   }
 
   // an offshore wind says it all, so the plain wind reading is left out beside it
@@ -53,35 +53,58 @@
   const shoreLine = s => s.unsafe ? s.unsafe : s.window ? `Best ${s.window.from} to ${s.window.to}` : s.status === 'over' ? 'Try tomorrow' : 'Part of the forecast is missing';
   const MARK = { go: '✓', best: '✓', care: '!', low: '–', no: '✕', unknown: '?', over: '–', none: '–' };
   const badge = (cls, text) => `<span class="badge ${cls}"><i aria-hidden="true">${MARK[cls] || '–'}</i>${esc(text)}</span>`;
-  /* The fish a spot is mainly fished for, shown whatever the chances, out of season included. */
-  const targets = v => (v.spot.target || []).map(id => v.fish.find(x => x.fish.id === id) || (f => ({
-    fish: f, score: 0, season: 0, time: null, hits: [], plus: [], minus: [], closed: E.inClosed(f, v.d) }))(SPECIES.find(f => f.id === id)));
-  const chance = x => x.closed ? { label: 'Closed season', cls: 'no' } : E.fishBand(x.score);
+  /* Every fish for the spot, most likely first. A `target` fish is listed even out of season. */
+  function bites(spot, d, list, kayak) {
+    const missing = list.length ? (spot.target || []).filter(id => !list.some(x => x.fish.id === id)).map(id => SPECIES.find(f => f.id === id)) : [];
+    return E.fishOrder([...list, ...missing.map(f => ({ fish: f, score: 0, season: 0, time: null, hits: [], plus: [], minus: [], closed: E.inClosed(f, d) }))], kayak.status);
+  }
+  const noBoat = (x, k) => x.fish.from === 'kayak' && !['go', 'care'].includes(k.status);
+  const chance = (x, k) => x.closed ? { label: 'Closed season', cls: 'no' } : noBoat(x, k) ? { label: k.status === 'unknown' ? "Can't say" : 'No launch', cls: k.status === 'unknown' ? 'unknown' : 'low' } : E.fishBand(x.score);
   const short = f => f.name.replace(/ \(.*/, '');
   const SEASON_WORDS = ['Not the season', 'Slow time of year', 'Fair time of year', 'Peak season'];
-  const catchable = v => v.fish.filter(x => !x.closed && x.score >= 6.3 && (x.fish.from !== 'kayak' || ['go', 'care'].includes(v.kayak.status)));
+
+  let problem = null, from = '#/';   // the last failed load, and where a spot page goes back to
 
   /* ------------------------------------------------------------------- pieces */
-  const dayTabs = () => `<div class="days" role="group" aria-label="Day">${Array.from({ length: DAYS_SHOWN }, (_, i) => {
+  const dayTabs = () => Array.from({ length: DAYS_SHOWN }, (_, i) => {
     const d = addDays(nowSA().slice(0, 10), i);
     return `<button type="button" data-day="${i}" aria-pressed="${i === day}" aria-label="${weekday(d)} ${nice(d)}"><span>${i ? weekday(d) : 'Today'}</span><b>${+d.slice(8)}</b></button>`;
-  }).join('')}</div>`;
+  }).join('');
 
   /* Fold-out. `key` is what `opened` remembers it by. */
   const fold = (key, cls, summary, body, open = false) =>
     `<details class="${cls}" data-key="${key}" ${opened.get(key) ?? open ? 'open' : ''}><summary>${summary}</summary><div class="more">${body}</div></details>`;
 
-  const line = (who, cls, title, time, say = '') => `<div class="line"><span class="who">${esc(who)}</span><span class="call">${badge(cls, title)}${time ? `<b>${esc(time)}</b>` : ''}</span>${say ? `<span class="say">${esc(say)}</span>` : ''}</div>`;
   const span = w => w ? `${w.from} to ${w.to}` : '';
 
-  function spotRow(v) {
-    const { shore: s, kayak: k } = v, mine = targets(v), fish = catchable(v).filter(x => !mine.some(m => m.fish === x.fish)).slice(0, 3).map(x => short(x.fish));
-    return `<a class="row" href="#/spot/${v.spot.id}"><h3>${esc(v.spot.name)}</h3>
-      ${line('Beach', s.status, s.title, s.unsafe ? '' : span(s.window), s.unsafe || (s.window ? '' : shoreLine(s)))}
-      ${v.spot.launch ? line('Kayak', k.status, k.title, span(k.window), k.status === 'go' ? '' : kayakWhy(k)) : ''}
-      ${mine.map(x => line(short(x.fish), chance(x).cls, chance(x).label, x.closed || !x.time ? '' : `about ${x.time}`, x.closed ? 'Any you hook must go back' : '')).join('')}
-      ${fish.length ? `<p class="try">${mine.length ? 'Also try for' : 'Try for'} ${esc(fish.join(', '))}</p>` : ''}</a>`;
+  const star = s => { const on = prefs.spots.includes(s.id); return `<button type="button" class="star" data-save="${s.id}" aria-pressed="${on}" aria-label="Keep ${esc(s.name)} on Home">${on ? '★' : '☆'}</button>`; };
+  const say = (cls, text) => `<p class="say"><i class="mark ${cls}" aria-hidden="true">${MARK[cls] || '–'}</i><span>${esc(text)}</span></p>`;
+  const low = t => t.charAt(0).toLowerCase() + t.slice(1);
+
+  /* A bar for each hour on the beach: taller and greener is better. Hours that are past stay empty. */
+  function bars(v) {
+    const at = new Map(v.shore.hours.map(x => [E.hourOf(x.h.time), x]));
+    return `<div class="bars" aria-hidden="true">${Array.from({ length: SHORE_HOURS[1] - SHORE_HOURS[0] + 1 }, (_, i) => {
+      const x = at.get(SHORE_HOURS[0] + i);
+      return x ? `<i class="${x.unsafe ? 'no' : E.shoreBand(x.score).cls}" style="height:${Math.round(E.clamp(x.score ?? 1, 1, 10) * 10)}%"></i>` : '<i class="blank"></i>';
+    }).join('')}</div>`;
   }
+
+  /* One spot in a list. Home adds the fish, and the arrows while reordering. */
+  function spotRow(spot, { home = false, first, last } = {}) {
+    const v = look(spot, date()), { shore: s, kayak: k } = v || {};
+    const beach = v && (s.unsafe || s.status === 'over' ? s.title : `Beach ${s.status === 'unknown' ? "can't say" : low(s.title)}`);
+    const boat = v && spot.launch && { go: `Kayak can launch, ${span(k.window)}`, care: `Kayak with care, ${span(k.window)}`, no: 'No kayak launch', unknown: "Kayak, can't say", over: 'Kayak, too late today' }[k.status];
+    const top = home && v && v.fish.find(x => !x.closed && !noBoat(x, k) && x.score >= 5);
+    const mine = home && v ? v.fish.filter(x => (spot.target || []).includes(x.fish.id) && x !== top) : [];
+    const fishLine = x => `${short(x.fish)}: ${low(chance(x, k).label)}`;
+    return `<article class="row">${star(spot)}<div class="main"><h3><a href="#/spot/${spot.id}">${esc(spot.name)}</a></h3>
+        ${v ? `${say(s.status, beach)}${boat ? say(k.status, boat) : ''}${top ? `<p class="bite">Best bet: ${esc(short(top.fish))}</p>` : ''}${mine.map(x => `<p class="bite">${esc(fishLine(x))}</p>`).join('')}`
+          : `<p class="muted">${problem ? 'No forecast yet' : 'Getting the forecast…'}</p>`}</div>
+      ${home && reorder ? `<div class="move"><button type="button" data-move="-1" data-id="${spot.id}" aria-label="Move ${esc(spot.name)} up" ${first ? 'disabled' : ''}>▲</button><button type="button" data-move="1" data-id="${spot.id}" aria-label="Move ${esc(spot.name)} down" ${last ? 'disabled' : ''}>▼</button></div>`
+        : v ? `<div class="side">${bars(v)}<b>${s.window && !s.unsafe ? `${s.window.from}–${s.window.to}` : ''}</b></div>` : ''}</article>`;
+  }
+  const BARS = `<p class="small">Bars show the beach from ${String(SHORE_HOURS[0]).padStart(2, '0')}:00 to ${SHORE_HOURS[1]}:00. Taller is better.</p>`;
 
   /* The tide through the day. Drag along it to read any hour. */
   let tidePts = null;
@@ -150,46 +173,54 @@
     return bits.join('. ');
   }
 
-  function fishRow(x, v, open = false) {
-    const f = x.fish, b = chance(x), byBoat = f.from === 'kayak', k = v.kayak;
+  function fishRow(x, v) {
+    const f = x.fish, b = chance(x, v.kayak), byBoat = f.from === 'kayak', k = v.kayak;
     const good = x.hits.filter(h => h.add > 0).map(h => h.why), bad = x.hits.filter(h => h.add < 0).map(h => h.why);
     const mix = cap(x.plus.join(' and ')), but = x.minus[0];
     const text = [...good, ...bad, mix ? `${mix}${but ? `, but ${but}` : ''}.` : but ? `${cap(but)}.` : ''].filter(Boolean);
     const from = byBoat ? 'From the kayak' : f.from === 'both' && v.spot.launch ? 'Beach or kayak' : 'From the beach';
     // a kayak fish is only worth a time you can be out there
     const time = x.time && (!byBoat || (k.window && x.time >= k.window.from && x.time <= k.window.to)) ? `, best about ${x.time}` : '';
-    const sub = x.closed ? 'Closed season. Any you hook must go back' : byBoat && !['go', 'care'].includes(k.status) ? 'Kayak only, and no launch this day' : from + time;
+    const sub = x.closed ? 'Closed season. Any you hook must go back' : noBoat(x, k) ? k.status === 'unknown' ? 'Kayak only, and the launch forecast is missing' : 'Kayak only, and no launch this day' : from + time;
     return fold(`${v.spot.id}-${f.id}`, 'fish', `<span class="fname">${esc(f.name)}</span>${badge(b.cls, b.label)}<span class="fsub">${sub}</span>`,
       `${text.map(t => `<p>${esc(t)}</p>`).join('')}
         ${season(f, v.spot.region, +v.d.slice(5, 7))}<p class="small">${SEASON_WORDS[+f.season[v.spot.region][+v.d.slice(5, 7) - 1]]}. Tall bars are the best months.</p>
-        <p>${esc(f.tip)}</p><p><b>Bait:</b> ${esc(f.bait)}</p><p><b>Rules:</b> ${esc(rules(f, v.spot))}</p>`, open);
+        <p>${esc(f.tip)}</p><p><b>Bait:</b> ${esc(f.bait)}</p><p><b>Rules:</b> ${esc(rules(f, v.spot))}</p>`);
   }
 
   /* ------------------------------------------------------------------ screens */
   const EARLY = 'This far ahead is an early guess. Look again the day before.';
-  let picking = false;   // first visit: stay on the list until the button is pressed
+  const early = () => day >= 4 ? `<p>${EARLY}</p>` : '';
+
+  /* Shown in place of a forecast that would not load. */
+  function trouble(spots) {
+    if (!problem || spots.every(s => Data.stored(s.id))) return '';
+    const limit = /limit/i.test(problem.message);
+    return `<section><h3>${limit ? 'The free forecast service has had enough requests for now' : "Couldn't get the forecast"}</h3><p>${limit ? 'It lets you in again later, at the latest tomorrow.' : 'Check your signal and try again.'}</p><button type="button" class="btn" data-retry>Try again</button></section>`;
+  }
 
   function home() {
-    if (!prefs.spots.length || picking) return `<header class="field"><h2>Where do you fish?</h2><p>Tick the spots you use. They will be here each time you open the app.</p></header>
-      ${spotList()}<div class="done"><button type="button" class="btn" data-done ${prefs.spots.length ? '' : 'disabled'}>See the forecast</button></div>`;
-    const views = prefs.spots.map(id => look(byId[id], date())).filter(Boolean);
-    if (!views.length) return '<p class="wait">Getting the forecast…</p>';
+    if (!prefs.spots.length) return `<header class="field"><h2>Your Home is ready</h2><p>Star the places you fish in All Spots and they will live here.</p>
+      <a class="btn" href="#/spots">Browse all spots</a></header>`;
+    const spots = prefs.spots.map(id => byId[id]);
+    const views = spots.map(s => look(s, date())).filter(Boolean);
     const boat = views.filter(v => v.kayak.status === 'go').sort((a, b) => b.kayak.hours.length - a.kayak.hours.length)[0];
     const sand = views.filter(v => v.shore.score != null && !v.shore.unsafe).sort((a, b) => b.shore.score - a.shore.score)[0];
     const good = sand && sand.shore.score >= 5.5, one = views.length === 1;
     const lead = boat ? `You can launch at ${boat.spot.name}, ${span(boat.kayak.window)}.`
       : good ? one ? `${sand.shore.title} fishing off ${sand.spot.name}.` : `${sand.spot.name} looks best, from the beach.` : 'Not much of a fishing day.';
     const second = good ? boat ? `From the beach, ${one ? '' : `${sand.spot.name} `}${one ? 'fish' : 'looks best'} ${span(sand.shore.window)}.` : `Go for ${span(sand.shore.window)}.` : '';
-    return `<header class="field"><h2>${esc(lead)}</h2>${second ? `<p>${esc(second)}</p>` : ''}${day >= 4 ? `<p>${EARLY}</p>` : ''}${dayTabs()}</header>
-      <div class="rows">${views.map(spotRow).join('')}</div>`;
+    return `${views.length ? `<header class="field"><h2>${esc(lead)}</h2>${second ? `<p>${esc(second)}</p>` : ''}${early()}</header>` : ''}${trouble(spots)}
+      <div class="head"><h2>Your spots</h2>${spots.length > 1 ? `<button type="button" class="tool" data-reorder>${reorder ? 'Done' : 'Reorder'}</button>` : ''}</div>
+      <div class="rows">${spots.map((s, i) => spotRow(s, { home: true, first: !i, last: i === spots.length - 1 })).join('')}</div>${BARS}`;
   }
 
   function spotPage(spot) {
     const v = look(spot, date()), saved = prefs.spots.includes(spot.id);
-    const head = `<header class="field"><a class="back" href="#/">Back</a><div class="title"><h2>${esc(spot.name)}</h2>
-      <button type="button" class="btn" data-save="${spot.id}" aria-pressed="${saved}">${saved ? 'Saved' : 'Save spot'}</button></div>
-      <p>${esc(spot.note)}</p>${day >= 4 ? `<p>${EARLY}</p>` : ''}${dayTabs()}</header>`;
-    if (!v) return `${head}<p class="wait">Getting the forecast…</p>`;
+    const head = `<header class="field"><a class="back" href="${from}">Back</a><div class="title"><h2>${esc(spot.name)}</h2>
+      <button type="button" class="btn" data-save="${spot.id}" aria-pressed="${saved}">${saved ? '★ On Home' : '☆ Add to Home'}</button></div>
+      <p>${esc(spot.note)}</p>${early()}</header>`;
+    if (!v) return `${head}${trouble([spot]) || '<p class="wait">Getting the forecast…</p>'}`;
     const { kayak: k, shore: s } = v, now = nowSA();
     const at = s.window ? `${v.d}T${s.window.from}` : `${v.d}T12:00`, i = v.f.hours.findIndex(h => h.time === at), h = v.f.hours[i];
     const lead = i >= 0 ? E.leadUp(spot, v.f.hours, i) : null, moon = E.moon(v.d);
@@ -207,9 +238,7 @@
         : `<p>${esc(kayakWhy(k, 2))}.</p>`}
       ${k.window ? `<p class="small">Allows for ${E.TRIP} hours out. Watch the sets for 15 minutes first, wear a life jacket and tell someone when you will be back.</p>` : ''}</section>` : '';
 
-    const mine = targets(v), rest = v.fish.filter(x => !mine.some(m => m.fish === x.fish)), open = rest.filter(x => !x.closed), more = [...open.slice(3), ...rest.filter(x => x.closed)];
-    const fishBox = `<section><h3>What may bite</h3>${mine.map(x => fishRow(x, v, true)).join('')}${open.slice(0, 3).map(x => fishRow(x, v)).join('')}
-      ${more.length ? fold(`${spot.id}-rest`, 'fish', `<span class="fname">${more.length} more fish</span>`, more.map(x => fishRow(x, v)).join('')) : ''}</section>`;
+    const fishBox = `<section><h3>What may bite</h3><p class="small">Most likely first</p>${v.fish.length ? v.fish.map(x => fishRow(x, v)).join('') : '<p>Nothing to go on for this day.</p>'}</section>`;
 
     let before = '';
     if (lead && h) {
@@ -239,20 +268,27 @@
     return `${head}${shoreBox}${kayakBox}${clock(v)}${fishBox}${tide}<div class="folds">${before}${table}</div>`;
   }
 
-  /* One fold per coast. The ones holding your spots start open. */
-  const spotList = () => `<div class="folds">${Object.entries(REGIONS).map(([k, r]) => {
-    const all = SPOTS.filter(s => s.region === k), kept = all.filter(s => prefs.spots.includes(s.id)).length;
-    return fold(`coast-${k}`, 'fold', esc(r.name), `<ul class="list">${all.map(s => `<li>
-        <input type="checkbox" id="c-${s.id}" data-tick="${s.id}" ${prefs.spots.includes(s.id) ? 'checked' : ''}><label class="tick" for="c-${s.id}"><span class="sr">Keep ${esc(s.name)} on the Forecast page</span></label>
-        <a href="#/spot/${s.id}"><b>${esc(s.name)}</b><span>${s.launch ? 'Beach and kayak' : 'Beach'}</span></a></li>`).join('')}</ul>`, kept > 0);
-  }).join('')}</div>`;
-  const spotsPage = () => `<header class="field"><h2>Spots</h2><p>Tick a spot to keep it on the Forecast page. Tap its name to see its forecast.</p></header>${spotList()}`;
+  /* The spots the search and coast pick out. The search looks through every coast. */
+  const listed = () => {
+    const q = search.trim().toLowerCase();
+    return SPOTS.filter(s => q ? s.name.toLowerCase().includes(q) : !REGIONS[prefs.region] || s.region === prefs.region);
+  };
+  const spotList = () => {
+    const spots = listed();
+    if (!spots.length) return '<section><h3>No spots found</h3><p>Try a different name.</p></section>';
+    return trouble(spots) + BARS + Object.entries(REGIONS).map(([k, r]) => {
+      const here = spots.filter(s => s.region === k);
+      return here.length ? `<div class="head"><h2>${esc(r.name)}</h2></div><div class="rows">${here.map(s => spotRow(s)).join('')}</div>` : '';
+    }).join('');
+  };
+  const coasts = (chosen, all) => `<select id="region">${all ? '<option value="">All coasts</option>' : ''}${Object.entries(REGIONS).map(([k, r]) => `<option value="${k}" ${chosen === k ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`;
+  const spotsPage = () => `<header class="field filters"><label class="pick">Search <input id="search" type="search" value="${esc(search)}" placeholder="Find a spot" autocomplete="off"></label><label class="pick">Coast ${coasts(prefs.region, true)}</label></header><div id="list">${spotList()}</div>`;
 
   function fishPage() {
     const region = REGIONS[prefs.region] ? prefs.region : byId[prefs.spots[0]]?.region || 'kznS', month = +nowSA().slice(5, 7), today = nowSA().slice(0, 10);
     const list = SPECIES.filter(f => +f.season[region].replace(/0/g, '')).sort((a, b) => f3(b) - f3(a));
     function f3(f) { return +f.season[region][month - 1] - (E.inClosed(f, today) ? 5 : 0); }
-    return `<header class="field"><h2>Fish by season</h2><label class="pick">Coast <select id="region">${Object.entries(REGIONS).map(([k, r]) => `<option value="${k}" ${region === k ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label></header>
+    return `<header class="field"><h2>Fish by season</h2><label class="pick">Coast ${coasts(region)}</label></header>
       <p class="intro">Tall bars are the best months. ${MONTHS[month - 1]} is outlined. Tap a fish for bait, signs and rules.</p>
       <div class="rows">${list.map(f => { const tips = f.lead.filter(r => r.add > 0 && (!r.regions || r.regions.includes(region))); return fold(`guide-${f.id}`, 'guide',
         `<span class="fname">${esc(f.name)}</span>${E.inClosed(f, today) ? badge('no', 'Closed season') : ''}${season(f, region, month)}`,
@@ -265,34 +301,38 @@
 
   /* ------------------------------------------------------------------ running */
   const route = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return a === 'spot' && byId[b] ? { page: 'spot', spot: byId[b] } : { page: ['spots', 'fish'].includes(a) ? a : 'home' }; };
-  let problem = null;
 
   function draw() {
-    const r = route(), view = $('#view');
-    view.innerHTML = r.page === 'spot' ? spotPage(r.spot) : { home, spots: spotsPage, fish: fishPage }[r.page]();
-    document.querySelectorAll('[data-tab]').forEach(a => { if (a.dataset.tab === (r.page === 'spot' ? 'home' : r.page)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    const r = route(), view = $('#view'), list = r.page === 'spots' && $('#list');
+    if (r.page !== 'spot') from = r.page === 'home' ? '#/' : `#/${r.page}`;
+    if (list) list.innerHTML = spotList();   // leaves the search box, and the typing in it, alone
+    else view.innerHTML = r.page === 'spot' ? spotPage(r.spot) : { home, spots: spotsPage, fish: fishPage }[r.page]();
+    $('#days').hidden = r.page === 'fish' || (r.page === 'home' && !prefs.spots.length);
+    $('#days').innerHTML = dayTabs();
+    document.querySelectorAll('[data-tab]').forEach(a => { if (`#/${a.dataset.tab}` === (r.page === 'spot' ? from : `#/${r.page === 'home' ? '' : r.page}`)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     wireChart(view);
-    const shown = r.page === 'spot' ? [r.spot.id] : r.page === 'home' ? prefs.spots : [];
+    const shown = wanted().map(s => s.id);
     const ages = shown.map(id => Data.stored(id)?.at).filter(Boolean), old = ages.length ? Date.now() - Math.min(...ages) : 0;
     const when = ages.length ? new Date(Math.min(...ages) + 2 * 3600e3).toISOString() : '';
     const stamp = when && `${dayName(when.slice(0, 10)).toLowerCase().replace('today', 'today at')} ${when.slice(11, 16)}`;
     $('#refresh').hidden = !shown.length;
-    $('#banner').innerHTML = !shown.length ? '' : problem && !ages.length ? '' : problem || old > 6 * 3600e3 ? `<p class="warn">Can't get a new forecast right now. This one is from ${stamp}.</p>` : ages.length ? `<p>Updated ${stamp.replace('today at ', '')}</p>` : '';
+    $('#banner').innerHTML = !shown.length ? '' : problem && ages.length < shown.length ? '' : problem || old > 6 * 3600e3 ? `<p class="warn">Can't get a new forecast right now. This one is from ${stamp}.</p>` : ages.length ? `<p>Updated ${stamp.replace('today at ', '')}</p>` : '';
   }
 
+  const wanted = () => { const r = route(); return r.page === 'spot' ? [r.spot] : r.page === 'home' ? prefs.spots.map(id => byId[id]) : r.page === 'spots' ? listed() : []; };
+  let turn = 0;
   async function load(force = false) {
-    const r = route(), spots = r.page === 'spot' ? [r.spot] : r.page === 'home' ? prefs.spots.map(id => byId[id]) : [];
+    const spots = wanted(), mine = ++turn;
     problem = null; draw();
-    if (!spots.length) return;
-    try { problem = (await Data.ensure(spots, { force })).error; draw(); }
-    catch (e) {
-      problem = e; draw();
-      const missing = spots.some(s => !Data.stored(s.id));
-      if (missing) {
-        const limit = /limit/i.test(e.message);
-        $('#view').insertAdjacentHTML('beforeend', `<section class="hello"><h3>${limit ? 'The free forecast service has had enough requests for now' : "Couldn't get the forecast"}</h3><p>${limit ? 'It lets you in again later, at the latest tomorrow.' : 'Check your signal and try again.'}</p><button type="button" class="btn" data-retry>Try again</button></section>`);
-        $('.wait')?.remove();
-      }
+    // one coast at a time, so a long list fills in from the top
+    const groups = route().page === 'spots' ? Object.keys(REGIONS).map(k => spots.filter(s => s.region === k)).filter(g => g.length) : spots.length ? [spots] : [];
+    for (const g of groups) {
+      let failed = null;
+      try { failed = (await Data.ensure(g, { force })).error; } catch (e) { failed = e; }
+      g.forEach(s => { if (prefs.spots.includes(s.id) || route().spot === s) Data.keep(s.id); });
+      if (mine !== turn) return;   // moved on to another page
+      problem = failed; draw();
+      if (failed) return;
     }
   }
 
@@ -300,22 +340,31 @@
     const t = e.target.closest('button'); if (!t) return;
     if (t.id === 'refresh' || 'retry' in t.dataset) load(true);
     else if (t.dataset.day) { day = +t.dataset.day; const y = scrollY; draw(); scrollTo(0, y); }
-    else if ('done' in t.dataset) { picking = false; scrollTo(0, 0); load(); }
-    else if (t.dataset.save) { toggle(t.dataset.save); draw(); }
+    else if (t.dataset.save) {
+      const id = t.dataset.save; toggle(id); Data.keep(id);
+      if (route().page === 'spots') t.outerHTML = star(byId[id]); else draw();
+      document.querySelector(`[data-save="${id}"]`)?.focus({ preventScroll: true });
+    }
+    else if ('reorder' in t.dataset) { reorder = !reorder; draw(); }
+    else if (t.dataset.move) {
+      const a = prefs.spots, i = a.indexOf(t.dataset.id), j = i + +t.dataset.move;
+      [a[i], a[j]] = [a[j], a[i]]; save(); draw();
+    }
   });
   const toggle = id => { prefs.spots = prefs.spots.includes(id) ? prefs.spots.filter(x => x !== id) : [...prefs.spots, id]; save(); };
   document.addEventListener('change', e => {
     const t = e.target;
-    if (t.id === 'region') { prefs.region = t.value; save(); draw(); }
-    else if (t.dataset.tick) {
-      if (route().page === 'home') picking = true;
-      toggle(t.dataset.tick);
-      const done = $('[data-done]'); if (done) done.disabled = !prefs.spots.length;
-    }
+    if (t.id === 'region') { prefs.region = t.value; search = ''; if ($('#search')) $('#search').value = ''; save(); load(); }
+  });
+  let typing;
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'search') return;
+    search = e.target.value; draw();
+    clearTimeout(typing); typing = setTimeout(load, 600);
   });
   // toggle does not bubble, so listen on the way down
   document.addEventListener('toggle', e => { const k = e.target.dataset?.key; if (k) opened.set(k, e.target.open); }, true);
-  window.addEventListener('hashchange', () => { picking = false; scrollTo(0, 0); load(); });
+  window.addEventListener('hashchange', () => { reorder = false; scrollTo(0, 0); load(); });
   // reopened from the Home Screen hours later: bring it up to date
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
   load();

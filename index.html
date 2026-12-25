@@ -15,16 +15,17 @@
 </head>
 <body>
   <header class="top"><h1>Fishing Journal</h1><div id="banner" role="status"></div><button id="refresh" type="button">Refresh</button></header>
+  <nav class="tabs" aria-label="Pages">
+    <a href="#/" data-tab="">Home</a>
+    <a href="#/spots" data-tab="spots">All Spots</a>
+    <a href="#/fish" data-tab="fish">Fish</a>
+  </nav>
+  <div id="days" class="days" role="group" aria-label="Day" hidden></div>
   <main id="view"><p class="wait">Loading…</p></main>
   <footer>
     <p><b>In trouble at sea</b> Sea Rescue <a href="tel:0870949774">087 094 9774</a> or <a href="tel:112">112</a></p>
     <p class="small">This is a guide. The computer sees the open sea, not the sandbank in front of you, so your own eyes on the beach always win. Weather and sea from <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
   </footer>
-  <nav class="tabs" aria-label="Pages">
-    <a href="#/" data-tab="home">Forecast</a>
-    <a href="#/spots" data-tab="spots">Spots</a>
-    <a href="#/fish" data-tab="fish">Fish</a>
-  </nav>
   <noscript>This forecast needs JavaScript switched on.</noscript>
   <script src="js/spots.js"></script>
   <script src="js/species.js"></script>

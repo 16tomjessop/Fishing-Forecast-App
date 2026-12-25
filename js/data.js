@@ -14,12 +14,15 @@
 
   function stored(id) {
     if (memory.has(id)) return memory.get(id);
-    try { const s = JSON.parse(localStorage.getItem(KEY + id)); if (s?.hours?.length) { memory.set(id, s); return s; } } catch (e) { /* nothing saved */ }
+    try { const s = JSON.parse(localStorage.getItem(KEY + id)); if (s?.hours?.length) { memory.set(id, s); written.set(id, s.at); return s; } } catch (e) { /* nothing saved */ }
     return null;
   }
-  function store(id, entry) {
-    memory.set(id, entry);
-    try { localStorage.setItem(KEY + id, JSON.stringify(entry)); } catch (e) { /* storage full: this visit still works */ }
+  /* Only favourites and opened spots go into the phone's storage: every spot at once would fill it. */
+  const written = new Map();
+  function keep(id) {
+    const entry = memory.get(id);
+    if (!entry || written.get(id) === entry.at) return;
+    try { localStorage.setItem(KEY + id, JSON.stringify(entry)); written.set(id, entry.at); } catch (e) { /* storage full: this visit still works */ }
   }
 
   async function getJson(url) {
@@ -63,7 +66,7 @@
     ]);
     if (marine.length !== spots.length || weather.length !== spots.length) throw new Error('The forecast came back incomplete');
     const at = Date.now();
-    spots.forEach((s, i) => store(s.id, { at, ...merge(marine[i], weather[i], models?.[i]) }));
+    spots.forEach((s, i) => memory.set(s.id, { at, ...merge(marine[i], weather[i], models?.[i]) }));
   }
 
   /* Make sure these spots have a forecast. Throws only if a spot is left with nothing to show. */
@@ -77,6 +80,6 @@
     }
   }
 
-  const api = { Data: { ensure, stored, merge, PAST, AHEAD } };
+  const api = { Data: { ensure, stored, keep, merge, PAST, AHEAD } };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

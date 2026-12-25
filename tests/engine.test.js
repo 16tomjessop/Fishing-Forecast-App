@@ -97,6 +97,11 @@ test('fish: closed seasons', () => {
   for (const [f, d, want] of [[shad, '2026-09-30', false], [shad, '2026-10-01', true], [shad, '2026-11-30', true], [shad, '2026-12-01', false], [gal, '2026-10-14', false], [gal, '2026-10-15', true], [gal, '2026-12-31', true], [gal, '2027-01-01', true], [gal, '2028-02-29', true], [gal, '2027-03-01', false]]) assert.equal(E.inClosed(f, d), want, `${f.id} ${d}`);
 });
 test('fish: kayak fish are never listed where you cannot launch', () => { for (const s of SPOTS.filter(s => !s.launch)) for (const f of SPECIES) if (f.from === 'kayak') assert.equal(E.fishHere(f, s), false); });
+test('fish: most likely first, with the ones you cannot reach or keep at the bottom', () => {
+  const x = (id, score, from, closed = false) => ({ fish: { id, from }, score, closed });
+  const list = [x('closed', 9, 'shore', true), x('boat', 8, 'kayak'), x('low', 4, 'shore'), x('high', 7, 'both')], ids = k => E.fishOrder(list, k).map(f => f.fish.id);
+  assert.deepEqual(ids('go'), ['boat', 'high', 'low', 'closed']); assert.deepEqual(ids('no'), ['high', 'low', 'boat', 'closed']);
+});
 test('spots: every target fish exists and can be caught there', () => {
   for (const s of SPOTS) for (const id of s.target || []) { const f = SPECIES.find(x => x.id === id); assert.ok(f && E.fishHere(f, s), `${s.id} ${id}`); }
   assert.deepEqual(spot('bazley').target, ['shad']);

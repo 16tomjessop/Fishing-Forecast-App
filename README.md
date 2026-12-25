@@ -22,7 +22,7 @@ node --test tests/*.test.js     # checks the scoring
 
 - **Kayak:** open-sea swell is adjusted for the way the beach faces and its shelter, then turned into a breaking height. That, the wind, gusts and tide are checked for every hour of a three hour trip, including the way back in. The limits are cautious ones.
 - **Beach:** wind for casting, working water, tide, light and rain, with warnings for lightning and big sets.
-- **Fish:** the season on that coast, how well the day suits the fish, and what the wind, rain, swell and water did in the three days before.
+- **Fish:** listed from most to least likely. It counts the season on that coast, how well the day suits the fish, and what the wind, rain, swell and water did in the three days before.
 
 The reasoning and sources are in [docs/RESEARCH.md](docs/RESEARCH.md).
 

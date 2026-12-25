@@ -261,6 +261,13 @@
   }
   const fishBand = s => s < 5 ? { label: 'Unlikely', cls: 'no' } : s < 6.3 ? { label: 'Outside chance', cls: 'low' } : s < 7.6 ? { label: 'Fair chance', cls: 'care' } : s < 9 ? { label: 'Good chance', cls: 'go' } : { label: 'Very good chance', cls: 'best' };
 
+  /* Most likely first. A fish you cannot get to that day (kayak only, no launch) or may not keep
+     (closed season) goes below everything you can, however well it scores. */
+  function fishOrder(list, kayakStatus) {
+    const rank = x => x.closed ? 2 : x.fish.from === 'kayak' && !['go', 'care'].includes(kayakStatus) ? 1 : 0;
+    return [...list].sort((a, b) => rank(a) - rank(b) || b.score - a.score);
+  }
+
   /* The best two to four hours on the beach, and what drives the verdict. */
   function shoreDay(spot, hours, all, sun) {
     const at = new Map(all.map((h, i) => [h.time, i]));
@@ -335,6 +342,6 @@
   }
 
   const api = { Engine: { clamp, ok, mean, angleDiff, compass, plateau, beachWave, breaker, LIMITS, TRIP, kayakHour, kayakDay, leadUp, COLOURS, WIND_NAMES,
-    shoreHour, shoreDay, shoreBand, fishHour, fishDay, fishHere, fishBand, inClosed, tideTurns, tagTides, moon, mins, hourOf } };
+    shoreHour, shoreDay, shoreBand, fishHour, fishDay, fishHere, fishBand, fishOrder, inClosed, tideTurns, tagTides, moon, mins, hourOf } };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

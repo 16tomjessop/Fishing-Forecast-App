@@ -3,7 +3,7 @@
    shelter  how much of the open-sea swell reaches the launch: 1 = open beach, 0.5 = tucked in.
    ground   what you are fishing over: sand, rock, river (a river mouth is close by).
    launch   true where a kayak launch through or around the surf is realistic.
-   target   optional: the fish this spot is mainly fished for (ids from species.js), always shown first.
+   target   optional: the fish this spot is mainly fished for (ids from species.js), always given a line on Home and in the spot's list.
    Positions, facings and shelter values are estimates to start from. Correct them with local knowledge. */
 (function (root) {
   const REGIONS = {
