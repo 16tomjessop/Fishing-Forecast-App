@@ -23,7 +23,7 @@ Yes, in four ways.
 | Water temperature | Each fish has a comfortable range, and sharp drops put them off. | The same. Couta like it over about 22 to 23°C ([The Sardine](https://thesardine.co.za/big-couta-time-in-kzn-2026)). | Good |
 | Water colour | Kob like it dirty. In lab trials very young dusky kob spent about 70 to 80% of their time in the cloudy side ([Frontiers in Marine Science](https://www.frontiersin.org/articles/10.3389/fmars.2022.953607)). | Gamefish like clean water or the edge of it. | Fair |
 | Rain | Rivers push out coloured water, good for kob. Hard on garrick and grunter. | Poor visibility. | Fair |
-| Barometer | Popular belief says a falling glass is best. A long bass study found no direct link, and a fish changing depth by a foot or two feels as much pressure change as most weather brings ([In-Fisherman](https://www.in-fisherman.com/editorial/barometric-pressure-and-bass/153689)). | The same. | Weak, so it is 4% of the beach score |
+| Barometer | Popular belief says a falling glass is best. A long bass study found no direct link, and a fish changing depth by a foot or two feels as much pressure change as most weather brings ([In-Fisherman](https://www.in-fisherman.com/editorial/barometric-pressure-and-bass/153689)). | The same. | Weak, so it is 8% of the beach rating for the day |
 | Lightning | Leave. | Leave. | Certain |
 
 ## The days before, by coast
@@ -56,17 +56,21 @@ Set up for shad off the beach, so shad always shows first there. Local guides li
 
 ## The kayak call
 
-| | Cautious: fine / no | Experienced: fine / no |
-|---|---|---|
-| Surf breaking on the beach | 1.0 m / 1.5 m | 1.5 m / 2.1 m |
-| Sea behind the backline | 1.5 m / 2.0 m | 2.0 m / 2.7 m |
-| Wind | 18 / 25 km/h | 24 / 33 km/h |
-| Gusts | 30 / 40 km/h | 37 / 48 km/h |
-| Offshore wind | 13 / 20 km/h | 18 / 26 km/h |
+| | Fine up to / no above |
+|---|---|
+| Surf breaking on the beach | 1.0 m / 1.5 m |
+| Sea behind the backline | 1.5 m / 2.0 m |
+| Wind | 18 / 25 km/h |
+| Gusts | 30 / 40 km/h |
+| Offshore wind | 13 / 20 km/h |
 
 Between the two numbers it says "Only with care". The wind and sea limits sit near the published advice above. **The surf limits are the app's own**, because no South African source gave a figure. For comparison, the Australian Bureau of Meteorology tells novice paddlers to stay under 0.5 m waves ([source](https://www.bom.gov.au/weather-and-climate/specialised-forecasts-and-observations/coasts-and-oceans/marine-weather-safety/water-sports-safety)).
 
-A launch window counts only if every hour of the trip passes and it is daylight throughout. If any reading is missing, or the forecast is over a day old, the app says "Can't say".
+A launch window counts only if every hour of a three hour trip passes and it is daylight throughout. If any reading is missing, or the forecast is over a day old, the app says "Can't say".
+
+## How the ratings are pitched
+
+Every day has a dawn and a pushing tide, so those choose the best hours but do not lift the day's rating. The day is rated on what changes: wind, sea, rain and pressure, and for fish the water and the days before as well. The bands were set against live forecasts for 13 spots over seven days, on 25 December 2026, so that "Very good" stays the exception. They compare days with each other. They are not odds of catching something.
 
 ## Rules
 

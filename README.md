@@ -20,7 +20,7 @@ node --test tests/*.test.js     # checks the scoring
 
 ## How it decides
 
-- **Kayak:** open-sea swell is adjusted for the way the beach faces and its shelter, then turned into a breaking height. That, the wind, gusts and tide are checked for every hour of the trip, including the way back in.
+- **Kayak:** open-sea swell is adjusted for the way the beach faces and its shelter, then turned into a breaking height. That, the wind, gusts and tide are checked for every hour of a three hour trip, including the way back in. The limits are cautious ones.
 - **Beach:** wind for casting, working water, tide, light and rain, with warnings for lightning and big sets.
 - **Fish:** the season on that coast, how well the day suits the fish, and what the wind, rain, swell and water did in the three days before.
 
@@ -34,7 +34,7 @@ The reasoning and sources are in [docs/RESEARCH.md](docs/RESEARCH.md).
 | Fish: seasons, what they like, bait, limits | `js/species.js` |
 | Kayak limits and scoring | `js/engine.js` |
 
-If the app says "Don't launch" on days that are fine, first try **Experienced** in Settings, then lower that spot's `shelter`. If it says "You can launch" when you would not, raise `shelter`.
+If the app says "Don't launch" on days that are fine, lower that spot's `shelter`, or the limits in `js/engine.js`. If it says "You can launch" when you would not, raise `shelter`.
 
 ## Limits
 
