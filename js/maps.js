@@ -23,20 +23,22 @@ const SpotMap = (() => {
 
   /* ------------------------------ map data ------------------------------ */
   const loading = {};
-  function loadSpot(id) {
-    return loading[id] ||= new Promise((resolve, reject) => {
+  function load(file, store, id, unpack) {
+    return loading[file] ||= new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = `maps/${id}.js`;
+      s.src = `maps/${file}.js`;
       s.onload = () => {
-        const raw = window.SPOT_MAPS?.[id];
+        const raw = window[store]?.[id];
         if (!raw) { reject(new Error('empty map')); return; }
         resolve(unpack(raw));
-        delete window.SPOT_MAPS[id];
+        delete window[store][id];
       };
-      s.onerror = () => { delete loading[id]; s.remove(); reject(new Error('no map')); };
+      s.onerror = () => { delete loading[file]; s.remove(); reject(new Error('no map')); };
       document.head.appendChild(s);
     });
   }
+  const loadSpot = id => load(id, 'SPOT_MAPS', id, unpack);
+  const loadBed = id => load(`${id}-bed`, 'SPOT_BEDS', id, raw => raw);
 
   /* The forecast already allows for the coast on the scale of its own grid, roughly
      8 km a cell, so swell is only carried in from the middle half of the outer grid.
@@ -263,39 +265,21 @@ const SpotMap = (() => {
 
   const STEADY = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  /* Runs the animation in one map box until that box leaves the page. */
-  class Player {
-    constructor(box, map) {
-      this.map = map;
+  /* Pinch, drag and double tap on a map box. */
+  class PanZoom {
+    constructor(box, maxZoom = MAX_ZOOM) {
       this.box = box.querySelector('.map-box');
       this.photo = box.querySelector('img');
+      this.maxZoom = maxZoom;
       this.view = { zoom: 1, x: 0, y: 0 };    // x, y: the top left corner, as a share of the photo
       this.onView = () => {};
-      this.canvas = box.querySelector('canvas');
-      this.g = this.canvas.getContext('2d');
-      this.mask = new Image();
-      this.mask.onload = () => { this.paintBase(); this.draw(); };
-      this.mask.src = map.mask;
-      this.fields = new Map();
-      this.playing = !STEADY.matches;
-      this.base = document.createElement('canvas');
-      this.swell = [];
-      this.clock = 0;
-      this.visible = true;
-      new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.wake(); }).observe(this.canvas);
-      this.resize();
-      this.onResize = () => { this.resize(); this.draw(); };
-      this.onShow = () => this.wake();
-      window.addEventListener('resize', this.onResize);
-      document.addEventListener('visibilitychange', this.onShow);
-      this.listen();
     }
 
-    /* ---- zoom and pan ---- */
+    moved() {}                                // for what else has to follow the photo
 
     // Zoom about a point given as a share of the box, so what's under it stays put.
     zoomTo(zoom, at = { x: 0.5, y: 0.5 }) {
-      const v = this.view, next = Math.max(1, Math.min(MAX_ZOOM, zoom));
+      const v = this.view, next = Math.max(1, Math.min(this.maxZoom, zoom));
       this.look(next, v.x + at.x / v.zoom - at.x / next, v.y + at.y / v.zoom - at.y / next);
     }
 
@@ -304,17 +288,8 @@ const SpotMap = (() => {
       this.view = { zoom, x: hold(x), y: hold(y) };
       this.box.classList.toggle('zoomed', zoom > 1);
       this.photo.style.transform = `scale(${zoom}) translate(${-this.view.x * 100}%, ${-this.view.y * 100}%)`;
-      this.refill(was.zoom);
-      this.draw();
+      this.moved(was);
       this.onView(this.view);
-    }
-
-    // Bring in marks that are now out of sight, and thin out the crowd after zooming out.
-    refill(oldZoom) {
-      const crowd = 1 - (this.view.zoom / oldZoom) ** 2;
-      for (const p of this.swell) {
-        if (this.gone(p) || Math.random() < crowd) this.spawn(p, true);
-      }
     }
 
     listen() {
@@ -368,6 +343,42 @@ const SpotMap = (() => {
         this.zoomTo(this.view.zoom * Math.exp(-e.deltaY * 0.01), share(e));
       }, { passive: false });
       box.addEventListener('gesturestart', e => e.preventDefault());    // Safari's own page zoom
+    }
+  }
+
+  /* Runs the animation in one map box until that box leaves the page. */
+  class Player extends PanZoom {
+    constructor(box, map) {
+      super(box);
+      this.map = map;
+      this.canvas = box.querySelector('canvas');
+      this.g = this.canvas.getContext('2d');
+      this.mask = new Image();
+      this.mask.onload = () => { this.paintBase(); this.draw(); };
+      this.mask.src = map.mask;
+      this.fields = new Map();
+      this.playing = !STEADY.matches;
+      this.base = document.createElement('canvas');
+      this.swell = [];
+      this.clock = 0;
+      this.visible = true;
+      new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.wake(); }).observe(this.canvas);
+      this.resize();
+      this.onResize = () => { this.resize(); this.draw(); };
+      this.onShow = () => this.wake();
+      window.addEventListener('resize', this.onResize);
+      document.addEventListener('visibilitychange', this.onShow);
+      this.listen();
+    }
+
+    moved(was) { this.refill(was.zoom); this.draw(); }
+
+    // Bring in marks that are now out of sight, and thin out the crowd after zooming out.
+    refill(oldZoom) {
+      const crowd = 1 - (this.view.zoom / oldZoom) ** 2;
+      for (const p of this.swell) {
+        if (this.gone(p) || Math.random() < crowd) this.spawn(p, true);
+      }
     }
 
     resize() {
@@ -582,5 +593,5 @@ const SpotMap = (() => {
     }
   }
 
-  return { loadSpot, Player, swellField, swellKey: rampCss(SWELL_RAMP), PHOTO_M, MAX_ZOOM };
+  return { loadSpot, loadBed, Player, PanZoom, swellField, swellKey: rampCss(SWELL_RAMP), PHOTO_M, MAX_ZOOM };
 })();

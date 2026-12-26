@@ -19,7 +19,8 @@ import base64, io, json, math, os, re, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-os.environ.update(AWS_NO_SIGN_REQUEST='YES', GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', VSI_CACHE='TRUE')
+os.environ.update(AWS_NO_SIGN_REQUEST='YES', GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', VSI_CACHE='TRUE',
+                  GDAL_HTTP_TIMEOUT='30', GDAL_HTTP_MAX_RETRY='3', GDAL_HTTP_RETRY_DELAY='1')
 import mgrs
 import numpy as np
 import rasterio
@@ -148,7 +149,7 @@ def encode(sea, depth, height):
 
 
 # ---------------------------------------------------------------- photo
-def scenes(tile):
+def scenes(tile, cloudy=15):
     zone, band, square = tile
 
     def folders(prefix):
@@ -163,7 +164,7 @@ def scenes(tile):
     months = [m for y in YEARS for m in folders(f'sentinel-s2-l2a-cogs/{zone}/{band}/{square}/{y}/')]
     with ThreadPoolExecutor(32) as ex:
         paths = [p for f in ex.map(folders, months) for p in f]
-        return [p for c, p in sorted(ex.map(cloud, paths)) if c < 15]
+        return [p for c, p in sorted(ex.map(cloud, paths)) if c < cloudy]
 
 
 def tiles_near(at):
@@ -206,7 +207,8 @@ def passes(at):
 
 
 # ---------------------------------------------------------------- one spot
-def build(spot):
+def centre(spot):
+    """The middle of the photo and the way the beach faces. The spot is 900 m inshore of it."""
     place = {**spot, 'snap': True, **PLACE.get(spot['id'], {})}
     lat, lon = place['lat'], place['lon']
     if place['snap']:                                       # pin the nearest shoreline
@@ -216,8 +218,11 @@ def build(spot):
         y, x = (i[c, c] for i in edt(sea if sea[c, c] else ~sea, return_indices=True)[1])
         lat, lon = move(lat, lon, (x - c) * 30, (c - y) * 30)
     a = math.radians(place['facing'])
-    at = move(lat, lon, 900 * math.sin(a), 900 * math.cos(a))    # and look out to sea from it
+    return move(lat, lon, 900 * math.sin(a), 900 * math.cos(a)), a    # and look out to sea from it
 
+
+def build(spot):
+    at, a = centre(spot)
     views = passes(at)
     photo = np.median(np.stack([v[0] for v in views]), 0)
     green, infrared = np.median(np.stack([v[1] for v in views]), 0).astype('f4')

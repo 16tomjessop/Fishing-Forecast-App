@@ -26,14 +26,16 @@ node --test tests/*.test.js     # checks the scoring
 
 The reasoning and sources are in [docs/RESEARCH.md](docs/RESEARCH.md).
 
-## Pressure and swell on the spot pages
+## Pressure, swell and underwater maps on the spot pages
 
 - **Pressure** runs from two days back to a day ahead, and says whether it is rising, falling or at a high or low. How that is worked out is in [docs/RESEARCH.md](docs/RESEARCH.md).
 - **Swell map** is the animation from Poobums-surf. The forecast gives one swell for the open sea, and `js/maps.js` works out how the land blocks, bends and slows it. Crests are drawn 1.6 times wider apart than life and move 8 times faster. It is an estimate for reading the shape of a spot. The seabed near the shore is a fitted slope, so reefs and sandbanks are not in it, and it does not change the ratings.
 
-The files in `maps/` come from `tools/spot-maps/build.py`. After adding or moving a spot, run it with that spot's id. A spot without a map says so.
+- **Underwater map** has two views. "Close in" shows where waves break most, and the bottom where satellites can see it. "Further out" is a depth chart with the drop-offs and high ground. How it is worked out, and how far to trust it, is in [docs/RESEARCH.md](docs/RESEARCH.md#the-underwater-map).
 
-Photos contain modified Copernicus Sentinel data 2024–2026. Land heights are from the Copernicus DEM (© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved). Sea depths are from Terrain Tiles on AWS (ETOPO1, NOAA).
+The files in `maps/` come from `tools/spot-maps/build.py` (swell map) and `tools/spot-maps/seabed.py` (underwater map). After adding or moving a spot, run both with that spot's id. A spot without a map says so.
+
+Photos contain modified Copernicus Sentinel data 2024–2026. Land heights are from the Copernicus DEM (© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved). Sea depths are from Terrain Tiles on AWS (ETOPO1, NOAA) for the swell map, and from the [GEBCO 2026 grid](https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa) for the underwater map.
 
 ## Make it fit your water
 
