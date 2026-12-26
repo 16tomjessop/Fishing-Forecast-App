@@ -311,7 +311,7 @@
       <p>${moon.name}${moon.spring ? ', spring tides' : ''}.${v.sun ? ` Sun up ${v.sun.rise.slice(11, 16)}, down ${v.sun.set.slice(11, 16)}.` : ''}</p>
       <p class="small">Heights are measured like a printed tide table, but worked out by computer. Check the table before you rely on them for ledges or gullies.</p></section>`;
 
-    return `${head}${shoreBox}${kayakBox}${clock(v)}<div id="swell"></div>${fishBox}${pressureBox(v, day === 0)}${tide}<div class="folds">${before}${table}</div>`;
+    return `${head}${shoreBox}${kayakBox}${clock(v)}<div id="swell"></div><div id="bed"></div>${fishBox}${pressureBox(v, day === 0)}${tide}<div class="folds">${before}${table}</div>`;
   }
 
   /* The spots the search and coast pick out. The search looks through every coast. */
@@ -359,6 +359,15 @@
     swell.show(v.all.filter(h => { const t = E.hourOf(h.time); return t >= SHORE_HOURS[0] && t <= SHORE_HOURS[1]; }), day === 0 ? `${nowSA().slice(0, 13)}:00` : `${v.d}T${window ? window.from : '12:00'}`);
   }
 
+  let bed = null;
+  function bedMap(spot) {
+    const slot = $('#bed');
+    if (!slot) { if (!spot) bed = null; return; }
+    if (bed?.id !== spot.id) bed = BedBox.create(spot);
+    slot.replaceWith(bed.el);
+    bed.show();
+  }
+
   function draw() {
     const r = route(), view = $('#view'), list = r.page === 'spots' && $('#list');
     if (r.page !== 'spot') from = r.page === 'home' ? '#/' : `#/${r.page}`;
@@ -370,6 +379,7 @@
     document.querySelectorAll('[data-tab]').forEach(a => { if (`#/${a.dataset.tab}` === (r.page === 'spot' ? from : `#/${r.page === 'home' ? '' : r.page}`)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     wireCharts(view);
     swellMap(r.spot);
+    bedMap(r.spot);
     const shown = wanted().map(s => s.id);
     const ages = shown.map(id => Data.stored(id)?.at).filter(Boolean), old = ages.length ? Date.now() - Math.min(...ages) : 0;
     const when = ages.length ? new Date(Math.min(...ages) + 2 * 3600e3).toISOString() : '';

@@ -138,3 +138,14 @@ test('tide and moon', () => {
   const t = E.tideTurns(run(START, 3)); const highs = t.filter(x => x.type === 'High'); assert.ok(Math.abs(highs[1].mins - highs[0].mins - 745) < 8);
   assert.equal(E.moon('2024-01-25').name, 'Full moon'); assert.equal(E.moon('2024-04-08').name, 'New moon');
 });
+test('underwater maps: every spot has both pictures and sound depth lines', () => {
+  const fs = require('node:fs'), path = require('node:path'), at = f => path.join(__dirname, '../maps', f);
+  for (const { id } of SPOTS) {
+    for (const f of [`${id}-close.webp`, `${id}-far.webp`]) assert.ok(fs.statSync(at(f)).size > 1000, f);
+    const window = {}; new Function('window', fs.readFileSync(at(`${id}-bed.js`), 'utf8'))(window);
+    const bed = window.SPOT_BEDS[id];
+    assert.ok(bed.passes >= 8 && bed.seen >= 0 && bed.seen <= 1 && bed.pin.every(v => v > 0 && v < 1), id);
+    for (const [d, p] of [...bed.near, ...bed.far]) assert.ok(d >= 10 && p.length >= 4 && p.length % 2 === 0 && p.every(v => v >= 0 && v <= 1000), id);
+    for (const t of bed.tops) assert.ok(t.d >= 5 && t.km > 0 && t.km <= 9 && t.to >= 0 && t.to <= 360, id);
+  }
+});

@@ -54,6 +54,14 @@ The month-by-month bars live in `js/species.js`. Main sources:
 
 Set up for shad off the beach, so shad always has its own line on Home. What may bite lists fish from most to least likely, with no fish pinned. Local guides list shad, kob and garrick as its winter fish, with stumpnose and flatfish in summer ([ShowMe](https://showme.co.za/tourism/fishing-at-bazley-and-ifafa-beach/)), and shad off Ndesingane, the point to the north ([KZN fishing hotspots](https://kznnorthhappenings.co.za/fishinghotspots.htm)). None of them gives wind, swell or tide, so the app uses its general shad settings: first and last light, a light wind and 0.8 to 2 m of working water. The position comes from [WikiFish](https://www.wikifish.co.za/destinations/bazely-high-rock-south-coast).
 
+## The underwater map
+
+No free survey covers the bottom close to the beach along this coast, so the map uses what can be measured from outside. It does not change the ratings.
+
+- **Where waves break.** Waves break over shallow ground. The map counts how often each 10 m square is white water over 37 to 126 clear Sentinel-2 passes from 2024 to 2026. Yellow is most often. An orange gap inside the yellow breaks less, so it is usually deeper. Because it is an average, it shows banks, ledges and gullies that stay put, not this week's sandbank.
+- **The bottom itself.** Fine light and dark detail is averaged over two separate halves of the calmest passes, and drawn only where the halves agree. Reef and sand look the same in both. Silt and glint do not. Clear spots such as Kommetjie, Cape Recife, Langebaan and Sodwana show a lot, and most of KZN shows little. Pale as sand and dark as reef, weed or kelp is the usual reading, not a checked one. Comparing light and dark in clear Sentinel-2 passes has placed sandbars to within about 7 m on surveyed beaches ([Remote Sensing](https://www.mdpi.com/2072-4292/18/1/132)), but nothing here has been checked against a survey.
+- **Depth further out.** The GEBCO 2026 grid, one value every 450 m or so. It does pick up Aliwal Shoal, Protea Banks and Seal Island. It reads about 19 to 20 m over Aliwal Shoal, whose top is [about 6 m down](https://en.wikipedia.org/wiki/Aliwal_Shoal), so it flattens reefs. It is unreliable near land, so no depth line is drawn within 900 m of the shore. "High ground" stands at least 5 m above the seabed around it. Marks caused by a misplaced shoreline in the grid (Cape Recife, Hole in the Wall, Lubanzi, Mazeppa Bay) were taken out by eye.
+
 ## The kayak call
 
 | | Fine up to / no above |
