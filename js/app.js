@@ -30,7 +30,7 @@
   function look(spot, d) {
     const f = Data.stored(spot.id);
     if (!f) return null;
-    if (!f.tagged) { f.turns = E.tagTides(f.hours); Object.defineProperty(f, 'tagged', { value: true }); }
+    if (!f.tagged) { f.turns = E.tagTides(f.hours); f.tideUp = E.tideOffset(spot, f.hours); Object.defineProperty(f, 'tagged', { value: true }); }
     const now = nowSA(), sun = f.sun[d];
     const all = f.hours.filter(h => h.time.startsWith(d));
     const left = all.filter(h => h.time.slice(0, 13) >= now.slice(0, 13));
@@ -109,20 +109,22 @@
   /* The tide through the day. Drag along it to read any hour. */
   let charts = [];
   function tideChart(v, now) {
-    const pts = v.all.filter(p => E.ok(p.tide));
-    if (pts.length < 4) return '<p>No tide reading for this day.</p>';
-    const W = 360, H = 158, L = 8, R = 8, T = 24, B = 24;
-    const vs = pts.map(p => p.tide), lo = Math.min(...vs), hi = Math.max(...vs), pad = ((hi - lo) || 1) * 0.22;
+    const pts = v.all.filter(p => E.ok(p.tide)), up = v.f.tideUp;
+    if (pts.length < 4 || up == null) return '<p>No tide reading for this day.</p>';
+    const W = 360, H = 214, L = 42, R = 8, T = 24, B = 24, LABEL = 40;   // LABEL: room for a time and a height above a high and below a low
+    const vs = pts.map(p => p.tide), lo = Math.min(...vs), hi = Math.max(...vs), metres = h => `${Math.max(0, h + up).toFixed(1)} m`;
     const t0 = E.mins(pts[0].time), t1 = E.mins(pts[pts.length - 1].time);
-    const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = h => T + (1 - (h - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B);
-    charts.push({ pts, x, y, read: p => `${p.time.slice(11, 16)}: ${p.tide.toFixed(1)} m`, v: p => p.tide });
+    const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = h => T + LABEL + (hi - h) / ((hi - lo) || 1) * (H - T - B - 2 * LABEL);
+    charts.push({ pts, x, y, read: p => `${p.time.slice(11, 16)}: ${metres(p.tide)}`, v: p => p.tide });
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(E.mins(p.time)).toFixed(1)} ${y(p.tide).toFixed(1)}`).join('');
-    const nowX = day === 0 ? x(E.mins(now)) : null;
-    return `<figure class="chart" data-chart="${charts.length - 1}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${v.turns.map(t => `${t.type} tide ${t.time.slice(11)}`).join(', ')}">
+    const nowX = day === 0 ? x(E.mins(now)) : null, grid = [0, 0.5, 1, 1.5, 2, 2.5].filter(g => y(g - up) >= T && y(g - up) <= H - B);
+    const seen = v.turns.filter(m => x(m.mins) >= L && x(m.mins) <= W - R);
+    return `<figure class="chart" data-chart="${charts.length - 1}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${seen.map(t => `${t.type} tide ${t.time.slice(11)}, ${metres(t.v)}`).join('; ')}">
         <path class="water" d="${path}L${W - R} ${H - B}L${L} ${H - B}Z"/>
-        ${nowX != null ? `<line class="now" x1="${nowX}" x2="${nowX}" y1="${T - 8}" y2="${H - B}"/><text x="${E.clamp(nowX, 16, W - 16)}" y="${T - 13}" text-anchor="middle">Now</text>` : ''}
+        ${grid.map(g => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(g - up)}" y2="${y(g - up)}"/><text x="${L - 5}" y="${y(g - up) + 4}" text-anchor="end">${g.toFixed(1)} m</text>`).join('')}
+        ${nowX != null ? `<line class="now" x1="${nowX}" x2="${nowX}" y1="${T - 8}" y2="${H - B}"/><text x="${E.clamp(nowX, L + 8, W - 16)}" y="${T - 13}" text-anchor="middle">Now</text>` : ''}
         <path class="curve" d="${path}"/>
-        ${v.turns.map(m => { const px = x(m.mins), py = y(E.clamp(m.v, lo, hi)); return px < L || px > W - R ? '' : `<circle class="dot" cx="${px}" cy="${py}" r="4"/><text class="strong" x="${E.clamp(px, 24, W - 24)}" y="${py + (m.type === 'High' ? -9 : 19)}" text-anchor="middle">${m.time.slice(11, 16)}</text>`; }).join('')}
+        ${seen.map(m => { const px = x(m.mins), py = y(E.clamp(m.v, lo, hi)), tx = E.clamp(px, L + 20, W - 24), ty = m.type === 'High' ? py - 26 : py + 20; return `<circle class="dot" cx="${px}" cy="${py}" r="4"/><text class="strong halo" x="${tx}" y="${ty}" text-anchor="middle">${metres(m.v)}<tspan x="${tx}" dy="16">${m.time.slice(11, 16)}</tspan></text>`; }).join('')}
         <g class="cursor" hidden><line y1="${T}" y2="${H - B}"/><circle r="5"/></g>
         ${pts.filter(p => +p.time.slice(11, 13) % 6 === 0).map(p => `<text x="${E.clamp(x(E.mins(p.time)), 18, W - 18)}" y="${H - 6}" text-anchor="middle">${p.time.slice(11, 16)}</text>`).join('')}
       </svg><figcaption></figcaption></figure>`;
@@ -307,7 +309,7 @@
 
     const tide = `<section><h3>Tide</h3>${tideChart(v, now)}
       <p>${moon.name}${moon.spring ? ', spring tides' : ''}.${v.sun ? ` Sun up ${v.sun.rise.slice(11, 16)}, down ${v.sun.set.slice(11, 16)}.` : ''}</p>
-      <p class="small">Worked out by computer. Check a tide table before you rely on it for ledges or gullies.</p></section>`;
+      <p class="small">Heights are measured like a printed tide table, but worked out by computer. Check the table before you rely on them for ledges or gullies.</p></section>`;
 
     return `${head}${shoreBox}${kayakBox}${clock(v)}<div id="swell"></div>${fishBox}${pressureBox(v, day === 0)}${tide}<div class="folds">${before}${table}</div>`;
   }

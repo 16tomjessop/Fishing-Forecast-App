@@ -105,6 +105,16 @@ test('pressure: knows where it is between a high and a low, and ignores the dail
   assert.ok(Math.abs(hs.findIndex(h => h.time === at(72).next.time) - 96) <= 6);
   assert.equal(E.pressureCycle(run(START, 9, {}, i => ({ press: 1015 + Math.cos(i / 12 * 2 * Math.PI) })), 100).phase, 'steady');
 });
+test('pressure: still falling until the reading is close to the low', () => {
+  // the real case: 1008 and dropping, with a low of 1005.5 six hours off
+  const hs = run(START, 9, {}, i => ({ press: i < 100 ? 1026 : i < 146 ? 1026 - (i - 100) * 20.5 / 46 : Math.min(1020, 1005.5 + (i - 146) * 0.6) })), at = i => E.pressureCycle(hs, i);
+  assert.equal(at(140).phase, 'falling'); assert.equal(at(140).next.type, 'Low'); assert.equal(at(145).phase, 'low'); assert.equal(at(154).phase, 'rising');
+});
+test('tide: heights are given above the nearest port\'s chart datum', () => {
+  const hs = run(START, 9), sum = hs.reduce((a, h) => a + h.tide, 0) / hs.length;
+  assert.ok(Math.abs(E.tideOffset(spot('vetchs'), hs) + sum - 1.11) < 1e-9); assert.ok(Math.abs(E.tideOffset(spot('mosselbay'), hs) + sum - 1.17) < 1e-9);
+  assert.equal(E.tideOffset(spot('vetchs'), hs.slice(0, 40)), null);
+});
 test('pressure: a gap is never guessed over', () => assert.equal(E.pressureCycle(run(START, 9, {}, i => i === 100 ? { press: null } : {}), 98), null));
 test('fish: most likely first, with the ones you cannot reach or keep at the bottom', () => {
   const x = (id, score, from, closed = false) => ({ fish: { id, from }, score, closed });

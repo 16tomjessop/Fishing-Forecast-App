@@ -52,7 +52,7 @@ The month-by-month bars live in `js/species.js`. Main sources:
 
 ## Bazley Beach
 
-Set up for shad off the beach, so shad always shows first there. Local guides list shad, kob and garrick as its winter fish, with stumpnose and flatfish in summer ([ShowMe](https://showme.co.za/tourism/fishing-at-bazley-and-ifafa-beach/)), and shad off Ndesingane, the point to the north ([KZN fishing hotspots](https://kznnorthhappenings.co.za/fishinghotspots.htm)). None of them gives wind, swell or tide, so the app uses its general shad settings: first and last light, a light wind and 0.8 to 2 m of working water. The position comes from [WikiFish](https://www.wikifish.co.za/destinations/bazely-high-rock-south-coast).
+Set up for shad off the beach, so shad always has its own line on Home. What may bite lists fish from most to least likely, with no fish pinned. Local guides list shad, kob and garrick as its winter fish, with stumpnose and flatfish in summer ([ShowMe](https://showme.co.za/tourism/fishing-at-bazley-and-ifafa-beach/)), and shad off Ndesingane, the point to the north ([KZN fishing hotspots](https://kznnorthhappenings.co.za/fishinghotspots.htm)). None of them gives wind, swell or tide, so the app uses its general shad settings: first and last light, a light wind and 0.8 to 2 m of working water. The position comes from [WikiFish](https://www.wikifish.co.za/destinations/bazely-high-rock-south-coast).
 
 ## The kayak call
 
@@ -69,6 +69,8 @@ Between the two numbers it says "Only with care". The wind and sea limits sit ne
 A launch window counts only if every hour of a three hour trip passes and it is daylight throughout. If any reading is missing, or the forecast is over a day old, the app says "Can't say".
 
 The pressure graph on each spot page shows where the day sits between one high or low and the next. It uses a 24 hour average, because the barometer also rises and falls a little twice a day, and ignores swings under 2 hPa. It is there to show a front coming. It does not change the ratings.
+
+Tide heights read like a South African tide table, in metres above chart datum. The model gives the tide from sea level, so its own 13 day average is set to the mean level that the SA Navy Hydrographic Office lists for the nearest port ([tide tables](https://www.sanho.co.za/tides/Forward%202025.pdf)). For Durban on 26 December 2026 this gave 2.0, 0.3 and 2.0 m, against a published 1.98, 0.33 and 1.95 m, with the model turning 24 to 32 minutes earlier ([Tide-Forecast](https://www.tide-forecast.com/locations/Durban-South-Africa/tides/latest)).
 
 ## How the ratings are pitched
 
