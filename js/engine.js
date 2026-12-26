@@ -315,6 +315,19 @@
     return out;
   }
 
+  /* Mean level above chart datum in metres at each port, from the SA Navy Hydrographic Office tide tables. */
+  const PORTS = [['Port Nolloth', -29.26, 16.87, 1.09], ['Saldanha', -33.02, 17.95, 0.99], ['Cape Town', -33.91, 18.43, 0.98], ["Simon's Town", -34.19, 18.44, 1.00],
+    ['Hermanus', -34.42, 19.24, 1.02], ['Mossel Bay', -34.18, 22.15, 1.17], ['Knysna', -34.05, 23.05, 1.06], ['Gqeberha', -33.96, 25.63, 1.04],
+    ['East London', -33.03, 27.91, 1.02], ['Durban', -29.87, 31.05, 1.11], ['Richards Bay', -28.80, 32.08, 1.20]];
+
+  /* What to add to the model's tide, which is measured from sea level, to read like a printed tide table. */
+  function tideOffset(spot, hours) {
+    const known = hours.map(h => h.tide).filter(ok);
+    if (known.length < 72) return null;   // too short to know where its middle is
+    const away = p => Math.hypot(p[1] - spot.lat, (p[2] - spot.lon) * 0.85);
+    return PORTS.reduce((a, b) => away(b) < away(a) ? b : a)[3] - mean(known);
+  }
+
   function tagTides(hours) {
     const turns = tideTurns(hours);
     const highs = turns.filter(t => t.type === 'High').map(t => t.v).sort((a, b) => a - b);
@@ -365,10 +378,10 @@
         if (ok(hours[k].press) && (t.type === 'High' ? hours[k].press > hours[at].press : hours[k].press < hours[at].press)) at = k;
       t.time = hours[at].time; t.v = hours[at].press;
     });
-    const n = turns.findIndex(t => t.k > i), next = n < 0 ? null : turns[n], prev = n < 0 ? turns[turns.length - 1] : turns[n - 1];
-    // at a turn: the average is close to it, or the real curve turns on the other side of hour i
-    const near = t => t?.sure && ((Math.abs(t.k - i) <= 12 && Math.abs(smooth[t.k] - smooth[i]) < 1) || (t.k <= i) !== (t.time <= hours[i].time));
-    const top = [prev, next].filter(near).sort((x, y) => Math.abs(x.k - i) - Math.abs(y.k - i))[0];
+    const n = turns.findIndex(t => t.time > hours[i].time), next = n < 0 ? null : turns[n], prev = n < 0 ? turns[turns.length - 1] : turns[n - 1];
+    // at a turn only when the reading itself is close to it, in time and in pressure
+    const gap = t => Math.abs(mins(t.time) - mins(hours[i].time));
+    const top = [prev, next].filter(t => t?.sure && gap(t) <= 360 && Math.abs(t.v - now) < SWING).sort((x, y) => gap(x) - gap(y))[0];
     const phase = top ? top.type.toLowerCase() : next ? next.type === 'High' ? 'rising' : 'falling' : 'steady';
     return { phase, now, prev: prev?.sure ? prev : null, next: next?.sure ? next : null, turns: turns.filter(t => t.sure) };
   }
@@ -381,6 +394,6 @@
   }
 
   const api = { Engine: { clamp, ok, mean, angleDiff, compass, plateau, beachWave, breaker, LIMITS, TRIP, kayakHour, kayakDay, leadUp, COLOURS, WIND_NAMES,
-    shoreHour, shoreDay, shoreBand, fishHour, fishDay, fishHere, fishBand, fishOrder, inClosed, tideTurns, tagTides, pressureCycle, moon, mins, hourOf } };
+    shoreHour, shoreDay, shoreBand, fishHour, fishDay, fishHere, fishBand, fishOrder, inClosed, tideTurns, tideOffset, tagTides, pressureCycle, moon, mins, hourOf } };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

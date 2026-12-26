@@ -84,7 +84,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; } dt { color
 .chart svg { display: block; width: 100%; max-width: 560px; touch-action: pan-y; } .chart text { font-size: 13px; fill: var(--muted); } .chart .strong { fill: var(--ink); font-weight: 700; font-size: 14px; }
 .chart .water { fill: var(--wash); } .chart .curve { fill: none; stroke: var(--deep); stroke-width: 2.5; stroke-linejoin: round; }
 .chart .now, .cursor line { stroke: var(--ink); stroke-dasharray: 3 3; } .dot, .cursor circle { fill: var(--deep); stroke: #fff; stroke-width: 2; }
-.chart .grid { stroke: var(--line); } .chart .ahead { stroke-dasharray: 5 4; } .chart .turn { fill: #fff; stroke: var(--deep); stroke-width: 2.5; }
+.chart .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; } .chart .grid { stroke: var(--line); } .chart .ahead { stroke-dasharray: 5 4; } .chart .turn { fill: #fff; stroke: var(--deep); stroke-width: 2.5; }
 .cursor[hidden] { display: none; } figcaption { color: var(--muted); font-size: 15.5px; min-height: 1.5em; }
 
 .scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-size: 15.5px; font-variant-numeric: tabular-nums; }
