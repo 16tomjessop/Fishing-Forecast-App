@@ -334,6 +334,45 @@
     return turns;
   }
 
+  /* ------------------------------------------------------------- the pressure */
+
+  /* Where hour i sits between one high or low and the next. The barometer also breathes up and down a
+     little twice a day, so this works on a 24 hour average, and a swing under 2 hPa is not a turn. */
+  function pressureCycle(hours, i) {
+    const SWING = 2, smooth = hours.map((h, k) => {
+      const day = hours.slice(k - 12, k + 13).map(x => x.press);
+      if (k < 12 || day.length < 25 || !day.every(ok)) return null;
+      return (day.reduce((a, b) => a + b, 0) - (day[0] + day[24]) / 2) / 24;
+    });
+    const now = hours[i]?.press;
+    if (!ok(now) || smooth[i] == null) return null;
+    // only the unbroken stretch around hour i
+    let a = i, z = i;
+    while (smooth[a - 1] != null) a--;
+    while (smooth[z + 1] != null) z++;
+    const turns = []; let hi = a, lo = a, dir = 0;
+    for (let k = a; k <= z; k++) {
+      if (smooth[k] > smooth[hi]) hi = k;
+      if (smooth[k] < smooth[lo]) lo = k;
+      if (dir !== -1 && smooth[hi] - smooth[k] >= SWING) { turns.push({ type: 'High', k: hi, sure: hi > a }); dir = -1; lo = k; }
+      else if (dir !== 1 && smooth[k] - smooth[lo] >= SWING) { turns.push({ type: 'Low', k: lo, sure: lo > a }); dir = 1; hi = k; }
+    }
+    if (dir) turns.push({ type: dir > 0 ? 'High' : 'Low', k: dir > 0 ? hi : lo, sure: (dir > 0 ? hi : lo) < z });
+    // put each turn on the real curve, at the highest or lowest reading near it
+    turns.forEach(t => {
+      let at = t.k;
+      for (let k = Math.max(0, t.k - 9); k <= Math.min(hours.length - 1, t.k + 9); k++)
+        if (ok(hours[k].press) && (t.type === 'High' ? hours[k].press > hours[at].press : hours[k].press < hours[at].press)) at = k;
+      t.time = hours[at].time; t.v = hours[at].press;
+    });
+    const n = turns.findIndex(t => t.k > i), next = n < 0 ? null : turns[n], prev = n < 0 ? turns[turns.length - 1] : turns[n - 1];
+    // at a turn: the average is close to it, or the real curve turns on the other side of hour i
+    const near = t => t?.sure && ((Math.abs(t.k - i) <= 12 && Math.abs(smooth[t.k] - smooth[i]) < 1) || (t.k <= i) !== (t.time <= hours[i].time));
+    const top = [prev, next].filter(near).sort((x, y) => Math.abs(x.k - i) - Math.abs(y.k - i))[0];
+    const phase = top ? top.type.toLowerCase() : next ? next.type === 'High' ? 'rising' : 'falling' : 'steady';
+    return { phase, now, prev: prev?.sure ? prev : null, next: next?.sure ? next : null, turns: turns.filter(t => t.sure) };
+  }
+
   /* Days since new moon, from a known new moon and the mean lunar month. Good to about half a day. */
   function moon(date) {
     const age = (((Date.parse(`${date}T10:00:00Z`) - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % 29.530588 + 29.530588) % 29.530588;
@@ -342,6 +381,6 @@
   }
 
   const api = { Engine: { clamp, ok, mean, angleDiff, compass, plateau, beachWave, breaker, LIMITS, TRIP, kayakHour, kayakDay, leadUp, COLOURS, WIND_NAMES,
-    shoreHour, shoreDay, shoreBand, fishHour, fishDay, fishHere, fishBand, fishOrder, inClosed, tideTurns, tagTides, moon, mins, hourOf } };
+    shoreHour, shoreDay, shoreBand, fishHour, fishDay, fishHere, fishBand, fishOrder, inClosed, tideTurns, tagTides, pressureCycle, moon, mins, hourOf } };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);

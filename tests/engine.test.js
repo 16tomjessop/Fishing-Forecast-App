@@ -97,6 +97,15 @@ test('fish: closed seasons', () => {
   for (const [f, d, want] of [[shad, '2026-09-30', false], [shad, '2026-10-01', true], [shad, '2026-11-30', true], [shad, '2026-12-01', false], [gal, '2026-10-14', false], [gal, '2026-10-15', true], [gal, '2026-12-31', true], [gal, '2027-01-01', true], [gal, '2028-02-29', true], [gal, '2027-03-01', false]]) assert.equal(E.inClosed(f, d), want, `${f.id} ${d}`);
 });
 test('fish: kayak fish are never listed where you cannot launch', () => { for (const s of SPOTS.filter(s => !s.launch)) for (const f of SPECIES) if (f.from === 'kayak') assert.equal(E.fishHere(f, s), false); });
+test('pressure: knows where it is between a high and a low, and ignores the daily wobble', () => {
+  // highs at hours 0, 96, 192 and lows at 48, 144, with a 1 hPa wobble twice a day on top
+  const hs = run(START, 9, {}, i => ({ press: 1015 + 6 * Math.cos(i / 96 * 2 * Math.PI) + Math.cos(i / 12 * 2 * Math.PI) })), at = i => E.pressureCycle(hs, i);
+  assert.equal(at(72).phase, 'rising'); assert.equal(at(72).prev.type, 'Low'); assert.equal(at(72).next.type, 'High');
+  assert.equal(at(120).phase, 'falling'); assert.equal(at(96).phase, 'high'); assert.equal(at(144).phase, 'low');
+  assert.ok(Math.abs(hs.findIndex(h => h.time === at(72).next.time) - 96) <= 6);
+  assert.equal(E.pressureCycle(run(START, 9, {}, i => ({ press: 1015 + Math.cos(i / 12 * 2 * Math.PI) })), 100).phase, 'steady');
+});
+test('pressure: a gap is never guessed over', () => assert.equal(E.pressureCycle(run(START, 9, {}, i => i === 100 ? { press: null } : {}), 98), null));
 test('fish: most likely first, with the ones you cannot reach or keep at the bottom', () => {
   const x = (id, score, from, closed = false) => ({ fish: { id, from }, score, closed });
   const list = [x('closed', 9, 'shore', true), x('boat', 8, 'kayak'), x('low', 4, 'shore'), x('high', 7, 'both')], ids = k => E.fishOrder(list, k).map(f => f.fish.id);

@@ -68,6 +68,8 @@ Between the two numbers it says "Only with care". The wind and sea limits sit ne
 
 A launch window counts only if every hour of a three hour trip passes and it is daylight throughout. If any reading is missing, or the forecast is over a day old, the app says "Can't say".
 
+The pressure graph on each spot page shows where the day sits between one high or low and the next. It uses a 24 hour average, because the barometer also rises and falls a little twice a day, and ignores swings under 2 hPa. It is there to show a front coming. It does not change the ratings.
+
 ## How the ratings are pitched
 
 Every day has a dawn and a pushing tide, so those choose the best hours but do not lift the day's rating. The day is rated on what changes: wind, sea, rain and pressure, and for fish the water and the days before as well. The bands were set against live forecasts for 13 spots over seven days, on 25 December 2026, so that "Very good" stays the exception. They compare days with each other. They are not odds of catching something.
