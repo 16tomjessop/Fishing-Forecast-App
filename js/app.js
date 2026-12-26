@@ -107,7 +107,7 @@
   const BARS = `<p class="small">Bars show the beach from ${String(SHORE_HOURS[0]).padStart(2, '0')}:00 to ${SHORE_HOURS[1]}:00. Taller is better.</p>`;
 
   /* The tide through the day. Drag along it to read any hour. */
-  let tidePts = null;
+  let charts = [];
   function tideChart(v, now) {
     const pts = v.all.filter(p => E.ok(p.tide));
     if (pts.length < 4) return '<p>No tide reading for this day.</p>';
@@ -115,10 +115,10 @@
     const vs = pts.map(p => p.tide), lo = Math.min(...vs), hi = Math.max(...vs), pad = ((hi - lo) || 1) * 0.22;
     const t0 = E.mins(pts[0].time), t1 = E.mins(pts[pts.length - 1].time);
     const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = h => T + (1 - (h - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B);
-    tidePts = { pts, x, y };
+    charts.push({ pts, x, y, read: p => `${p.time.slice(11, 16)}: ${p.tide.toFixed(1)} m`, v: p => p.tide });
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(E.mins(p.time)).toFixed(1)} ${y(p.tide).toFixed(1)}`).join('');
     const nowX = day === 0 ? x(E.mins(now)) : null;
-    return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${v.turns.map(t => `${t.type} tide ${t.time.slice(11)}`).join(', ')}">
+    return `<figure class="chart" data-chart="${charts.length - 1}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${v.turns.map(t => `${t.type} tide ${t.time.slice(11)}`).join(', ')}">
         <path class="water" d="${path}L${W - R} ${H - B}L${L} ${H - B}Z"/>
         ${nowX != null ? `<line class="now" x1="${nowX}" x2="${nowX}" y1="${T - 8}" y2="${H - B}"/><text x="${E.clamp(nowX, 16, W - 16)}" y="${T - 13}" text-anchor="middle">Now</text>` : ''}
         <path class="curve" d="${path}"/>
@@ -127,20 +127,65 @@
         ${pts.filter(p => +p.time.slice(11, 13) % 6 === 0).map(p => `<text x="${E.clamp(x(E.mins(p.time)), 18, W - 18)}" y="${H - 6}" text-anchor="middle">${p.time.slice(11, 16)}</text>`).join('')}
       </svg><figcaption></figcaption></figure>`;
   }
-  function wireChart(root) {
-    const el = root.querySelector('.chart'); if (!el) return;
-    const c = tidePts, svg = el.querySelector('svg'), cur = el.querySelector('.cursor'), out = el.querySelector('figcaption');
-    const rest = out.textContent = 'Drag along the curve to read any hour';
-    const move = e => {
-      const box = svg.getBoundingClientRect(), px = (e.clientX - box.left) / box.width * 360;
-      const p = c.pts.reduce((a, b) => Math.abs(c.x(E.mins(b.time)) - px) < Math.abs(c.x(E.mins(a.time)) - px) ? b : a), X = c.x(E.mins(p.time));
-      cur.removeAttribute('hidden');
-      cur.querySelector('line').setAttribute('x1', X); cur.querySelector('line').setAttribute('x2', X);
-      cur.querySelector('circle').setAttribute('cx', X); cur.querySelector('circle').setAttribute('cy', c.y(p.tide));
-      out.textContent = `${p.time.slice(11, 16)}: ${p.tide.toFixed(1)} m`;
-    };
-    svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
-    svg.addEventListener('pointerleave', () => { cur.setAttribute('hidden', ''); out.textContent = rest; });
+  /* Pressure from two days before to a day after. What is still to come is dashed. */
+  function pressureChart(hours, i, cycle, isNow) {
+    const pts = hours.slice(Math.max(0, i - 48), i + 25).filter(h => E.ok(h.press));
+    const W = 360, H = 190, L = 34, R = 8, T = 26, B = 26, at = hours[i];
+    const vs = pts.map(p => p.press), mid = (Math.min(...vs) + Math.max(...vs)) / 2;
+    const half = Math.max(5, (Math.max(...vs) - Math.min(...vs)) / 2 + 1.5), lo = mid - half * 1.35, hi = mid + half;   // never so tight that a small wobble looks like a front
+    const t0 = E.mins(pts[0].time), t1 = E.mins(pts[pts.length - 1].time);
+    const x = t => L + (E.mins(t) - t0) / (t1 - t0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    charts.push({ pts, x: t => L + (t - t0) / (t1 - t0) * (W - L - R), y, v: p => p.press, read: p => `${weekday(p.time.slice(0, 10))} ${p.time.slice(11, 16)}: ${p.press.toFixed(0)} hPa` });
+    const path = list => list.map((p, k) => `${k ? 'L' : 'M'}${x(p.time).toFixed(1)} ${y(p.press).toFixed(1)}`).join('');
+    const step = hi - lo > 22 ? 10 : 5, grid = []; for (let g = Math.ceil(lo / step) * step; g <= hi; g += step) grid.push(g);
+    const days = [...new Set(pts.map(p => p.time.slice(0, 10)))].map(d => { const own = pts.filter(p => p.time.startsWith(d)); return { d, a: x(own[0].time), b: x(own[own.length - 1].time), full: own[0].time.endsWith('T00:00') }; });
+    const nx = x(at.time);
+    return `<figure class="chart" data-chart="${charts.length - 1}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pressure from ${Math.min(...vs).toFixed(0)} to ${Math.max(...vs).toFixed(0)} hPa. ${cycle.turns.filter(t => t.time >= pts[0].time && t.time <= pts[pts.length - 1].time).map(t => `${t.type} of ${t.v.toFixed(0)} ${when(t.time)}`).join(', ')}">
+        ${grid.map(g => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 5}" y="${y(g) + 4}" text-anchor="end">${g}</text>`).join('')}
+        ${days.map(o => `${o.full && o.a > L ? `<line class="grid" x1="${o.a}" x2="${o.a}" y1="${T}" y2="${H - B}"/>` : ''}${o.b - o.a > 34 ? `<text x="${(o.a + o.b) / 2}" y="${H - 7}" text-anchor="middle">${weekday(o.d)}</text>` : ''}`).join('')}
+        <line class="now" x1="${nx}" x2="${nx}" y1="${T - 6}" y2="${H - B}"/><text class="strong" x="${nx}" y="${T - 11}" text-anchor="middle">${isNow ? 'Now' : `${weekday(at.time.slice(0, 10))} ${at.time.slice(11, 16)}`}</text>
+        <path class="curve" d="${path(pts.filter(p => p.time <= at.time))}"/><path class="curve ahead" d="${path(pts.filter(p => p.time >= at.time))}"/>
+        ${cycle.turns.filter(t => t.time >= pts[0].time && t.time <= pts[pts.length - 1].time).map(t => { const px = x(t.time), py = y(t.v); return `<circle class="turn" cx="${px}" cy="${py}" r="4"/>${Math.abs(px - nx) < 34 && t.type === 'High' && py < T + 14 ? '' : `<text class="strong" x="${E.clamp(px, L + 18, W - 24)}" y="${py + (t.type === 'High' ? -9 : 19)}" text-anchor="middle">${t.type}</text>`}`; }).join('')}
+        <circle class="dot" cx="${nx}" cy="${y(at.press)}" r="6"/>
+        <g class="cursor" hidden><line y1="${T}" y2="${H - B}"/><circle r="5"/></g>
+      </svg><figcaption></figcaption></figure>`;
+  }
+
+  /* "Thursday afternoon", as near as a pressure turn can be called */
+  const when = t => { const h = E.hourOf(t), d = t.slice(0, 10), today = nowSA().slice(0, 10), part = h < 5 ? 'early' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+    const name = d === today ? 'today' : d === addDays(today, 1) ? 'tomorrow' : d === addDays(today, -1) ? 'yesterday' : `on ${weekday(d)}`;
+    return part === 'early' ? `early ${name}` : d === today ? part === 'evening' ? 'this evening' : `this ${part}` : `${name} ${part}`; };
+
+  function pressureBox(v, isNow) {
+    const hs = v.f.hours, want = isNow ? `${nowSA().slice(0, 13)}:00` : `${v.d}T${v.shore.window ? v.shore.window.from : '12:00'}`, i = hs.findIndex(h => h.time === want);
+    const c = i < 0 ? null : E.pressureCycle(hs, i);
+    if (!c) return '<section><h3>Pressure</h3><p>Part of the forecast is missing.</p></section>';
+    const TITLE = { high: 'At a high', low: 'At a low', rising: 'Rising', falling: 'Falling', steady: 'Steady' };
+    const moving = c.phase === 'rising' || c.phase === 'falling', moved = c.prev ? Math.round(Math.abs(c.now - c.prev.v)) : 0;
+    const back = moving && c.prev && moved ? `${c.phase === 'rising' ? 'Up' : 'Down'} ${moved} hPa since the ${c.prev.type.toLowerCase()} ${when(c.prev.time)}.` : '';
+    // at a turn, the one to look forward to is the next of the other kind
+    const next = moving ? c.next : c.turns.find(t => t.time > want && t.type.toLowerCase() !== c.phase);
+    const ahead = next ? `The next ${next.type.toLowerCase()} is due ${when(next.time)}, about ${next.v.toFixed(0)} hPa.` : c.phase === 'steady' ? 'No high or low passing.' : '';
+    return `<section><h3>Pressure</h3><p class="verdict"><strong>${TITLE[c.phase]}</strong><span>${c.now.toFixed(0)} hPa</span></p>
+      <p>${[back, ahead].filter(Boolean).join(' ')}</p>${pressureChart(hs, i, c, isNow)}
+      <p class="small">Pressure counts for little in the ratings. The wind and sea that come with it matter more.</p></section>`;
+  }
+
+  function wireCharts(root) {
+    root.querySelectorAll('.chart').forEach(el => {
+      const c = charts[+el.dataset.chart], svg = el.querySelector('svg'), cur = el.querySelector('.cursor'), out = el.querySelector('figcaption');
+      const rest = out.textContent = 'Drag along the curve to read any hour';
+      const move = e => {
+        const box = svg.getBoundingClientRect(), px = (e.clientX - box.left) / box.width * 360;
+        const p = c.pts.reduce((a, b) => Math.abs(c.x(E.mins(b.time)) - px) < Math.abs(c.x(E.mins(a.time)) - px) ? b : a), X = c.x(E.mins(p.time));
+        cur.removeAttribute('hidden');
+        cur.querySelector('line').setAttribute('x1', X); cur.querySelector('line').setAttribute('x2', X);
+        cur.querySelector('circle').setAttribute('cx', X); cur.querySelector('circle').setAttribute('cy', c.y(c.v(p)));
+        out.textContent = c.read(p);
+      };
+      svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
+      svg.addEventListener('pointerleave', () => { cur.setAttribute('hidden', ''); out.textContent = rest; });
+    });
   }
 
   /* Beach and kayak against the same clock. Hours that are past, or dark for the kayak, stay blank. */
@@ -250,7 +295,6 @@
         ${row('Water', E.ok(h.sst) ? `${h.sst.toFixed(0)}°C${sst == null ? '' : Math.abs(sst) < 0.5 ? ', steady' : `, ${sst > 0 ? 'up' : 'down'} ${Math.abs(sst).toFixed(1)}°C in two days`}` : 'No reading')}
         ${row('Rain', `${lead.rain72.toFixed(0)} mm`)}
         ${row('Colour', `${E.COLOURS[lead.colour]} (a guess from the rain, wind and swell)`)}
-        ${row('Barometer', E.ok(h.press) ? `${h.press.toFixed(0)} hPa${lead.press24 == null ? '' : Math.abs(lead.press24) < 2 ? ', steady' : lead.press24 < 0 ? ', falling' : ', rising'}` : 'No reading')}
       </dl>`);
     }
 
@@ -265,7 +309,7 @@
       <p>${moon.name}${moon.spring ? ', spring tides' : ''}.${v.sun ? ` Sun up ${v.sun.rise.slice(11, 16)}, down ${v.sun.set.slice(11, 16)}.` : ''}</p>
       <p class="small">Worked out by computer. Check a tide table before you rely on it for ledges or gullies.</p></section>`;
 
-    return `${head}${shoreBox}${kayakBox}${clock(v)}${fishBox}${tide}<div class="folds">${before}${table}</div>`;
+    return `${head}${shoreBox}${kayakBox}${clock(v)}<div id="swell"></div>${fishBox}${pressureBox(v, day === 0)}${tide}<div class="folds">${before}${table}</div>`;
   }
 
   /* The spots the search and coast pick out. The search looks through every coast. */
@@ -302,15 +346,28 @@
   /* ------------------------------------------------------------------ running */
   const route = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return a === 'spot' && byId[b] ? { page: 'spot', spot: byId[b] } : { page: ['spots', 'fish'].includes(a) ? a : 'home' }; };
 
+  /* The map is slow to start, so it is moved into each redraw of its page and not made again. */
+  let swell = null;
+  function swellMap(spot) {
+    const slot = $('#swell');
+    if (!slot) { if (!spot) swell = null; return; }
+    if (swell?.id !== spot.id) swell = SwellBox.create(spot);
+    slot.replaceWith(swell.el);
+    const v = look(spot, date()), window = v.shore.window;
+    swell.show(v.all.filter(h => { const t = E.hourOf(h.time); return t >= SHORE_HOURS[0] && t <= SHORE_HOURS[1]; }), day === 0 ? `${nowSA().slice(0, 13)}:00` : `${v.d}T${window ? window.from : '12:00'}`);
+  }
+
   function draw() {
     const r = route(), view = $('#view'), list = r.page === 'spots' && $('#list');
     if (r.page !== 'spot') from = r.page === 'home' ? '#/' : `#/${r.page}`;
+    charts = [];
     if (list) list.innerHTML = spotList();   // leaves the search box, and the typing in it, alone
     else view.innerHTML = r.page === 'spot' ? spotPage(r.spot) : { home, spots: spotsPage, fish: fishPage }[r.page]();
     $('#days').hidden = r.page === 'fish' || (r.page === 'home' && !prefs.spots.length);
     $('#days').innerHTML = dayTabs();
     document.querySelectorAll('[data-tab]').forEach(a => { if (`#/${a.dataset.tab}` === (r.page === 'spot' ? from : `#/${r.page === 'home' ? '' : r.page}`)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    wireChart(view);
+    wireCharts(view);
+    swellMap(r.spot);
     const shown = wanted().map(s => s.id);
     const ages = shown.map(id => Data.stored(id)?.at).filter(Boolean), old = ages.length ? Date.now() - Math.min(...ages) : 0;
     const when = ages.length ? new Date(Math.min(...ages) + 2 * 3600e3).toISOString() : '';
